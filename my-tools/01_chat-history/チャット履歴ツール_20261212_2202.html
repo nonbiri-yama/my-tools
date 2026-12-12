@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ylNjionLyBQbUZLdoYILcBSvte/YZjR0gTjWLbL67qQ='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect x=%272%27 y=%272%27 width=%2728%27 height=%2728%27 rx=%275%27 fill=%27%234f8427%27/%3E%3Cpath d=%27M7 9h18v12H14l-5 5v-5H7z%27 fill=%27white%27/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>チャット履歴ツール</title>
+<style>
+:root{
+ color-scheme:light;
+ --bg:#e9e8df;--surface:#f4f3ed;--white:#fff;--line:#d5d5ca;
+ --fg:#343832;--muted:#686e63;--green:#70ad34;--green-dark:#4f8427;
+ --green-text:#426f24;--mine:#e3efcf;--red:#a63b36;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);background:var(--bg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans",Meiryo,sans-serif}
+.app{height:100vh;height:100dvh;width:100%;margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;border-inline:1px solid var(--line);background:var(--surface)}
+header{background:#e7e7dd;border-bottom:1px solid #c7c8bc}
+.top,.toolbar,.controls,.meta,.actions,.settings{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top{justify-content:space-between;padding:12px 22px;background:var(--green-dark);gap:12px}
+.title{flex:1;min-width:220px;font-size:20px;font-weight:700;color:white;border:1px solid #ffffff45;padding:7px 10px;border-radius:5px;background:#ffffff12}
+.title::placeholder{color:#ffffffd6}.title:hover,.title:focus{border-color:#ffffffc0;background:#ffffff22;outline:none}
+button,input,textarea{font:inherit;color:inherit}
+button{border:1px solid #c9cbbf;border-radius:6px;padding:8px 13px;background:white;cursor:pointer;white-space:nowrap;transition:background .12s,border-color .12s}
+button:hover{background:#f1f6e8;border-color:#a9bc92}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--green-dark);color:white;border-color:var(--green-dark)}
+.primary:hover{background:#416e20;border-color:#416e20}
+.danger{color:var(--red)}.small{font-size:12px;padding:4px 7px}
+.toolbar{font-size:13px;gap:7px}.top .toolbar{margin:0}
+.top .toolbar button{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--green-text);border:1px solid #ffffff95;background:#fff;min-width:111px;font-weight:700;box-shadow:0 1px 2px #35511924}
+.top .toolbar button:hover{background:#f1f8e8}
+.tool-icon{width:23px;height:23px;flex:none;color:var(--green);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top .tool-icon{width:19px;height:19px;color:var(--green-text)}
+.settings{padding:10px 22px 0;font-size:13px;color:var(--muted)}
+.settings label{display:flex;align-items:center;gap:6px;font-weight:600}
+.settings input{border:1px solid #c8c9be;border-radius:5px;padding:6px 8px;color:var(--fg);background:white;font-weight:400}
+.settings #partner{width:232.5px}.settings #me{width:77.5px}
+.settings #clear{font-size:13px;color:#924c4b;padding:6px 10px;background:#fbe7e7;border-color:#e6bcbc}.settings #clear:hover{background:#f5d6d6;border-color:#dca9a9}
+.status{margin-left:auto;font-size:12px;color:var(--green-text)}.status.error{color:var(--red)}
+.palette{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 22px 12px}
+.palette-label{font-size:12px;font-weight:700;color:#6d7165;padding-right:3px}
+.palette .tool{display:flex;align-items:center;justify-content:center;gap:7px;color:#343b30;font-size:13px;font-weight:700;background:white;border:1px solid #cecec3;border-radius:6px;box-shadow:0 1px 2px #555b3f0d;padding:8px 13px}.palette .tool,.top .toolbar button{width:132px;height:38px;flex:none}.palette .tool .tool-icon{width:19px;height:19px}
+.palette .tool:hover{background:#f4f9eb;border-color:#9fba84}
+.palette .tool:active{cursor:grabbing;background:#e7f1d7}.tool{cursor:grab;user-select:none}
+.note{font-size:12px;color:var(--muted);margin:0}
+main{overflow:auto;scrollbar-gutter:stable;padding:20px clamp(10px,4vw,52px);background:#fff}
+.empty{text-align:center;color:var(--muted);padding:8vh 0;white-space:pre-line}
+.message{display:flex;flex-direction:column;align-items:flex-start}.message.mine{align-items:flex-end}
+.meta{font-size:12px;color:var(--muted);margin:0 4px 5px}.who{color:#3d4835;font-weight:700}
+.bubble{background:white;border:1px solid #d7d9cf;border-radius:4px 12px 12px 12px;padding:12px 15px;max-width:100%;min-width:50px;line-height:1.65;overflow-wrap:anywhere;white-space:pre-wrap;box-shadow:0 1px 2px #474e2b08}
+.mine .bubble{max-width:75%;background:var(--mine);border-color:#c8d9ac;border-radius:12px 4px 12px 12px}
+.actions{margin:4px 3px 0;gap:3px}.actions button{border:0;background:none;color:var(--muted);font-size:12px;padding:2px 5px}
+.actions button:hover{background:#e4e8d9;color:var(--green-text)}
+.gap{height:15px;border:1px solid transparent;border-radius:5px;display:flex;align-items:center;justify-content:center;color:transparent;font-size:12px}
+.topic-drag .gap{height:28px;border:1px dashed #a0b983;color:#5d774a;background:#eaf2df}
+.topic-drag .gap.dropactive{background:#d5e8ba;border-color:var(--green-dark);color:var(--green-text)}
+.bubble.dropactive,.editor.dragover{outline:2px dashed var(--green-dark)}
+.topic{display:flex;align-items:center;gap:10px;margin:4px 0;color:var(--green-text);font-size:14px;font-weight:600;min-height:34px}
+.topic-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px}
+.topic-main:before,.topic-main:after{content:"";height:1px;background:#afc49b;flex:1;min-width:12px}
+.topic-label{display:flex;flex-direction:column;gap:3px;max-width:min(74%,760px);overflow-wrap:anywhere;text-align:center}
+.topic-title{white-space:pre-wrap}.topic-summary{font-size:12px;font-weight:400;color:var(--muted)}
+.topic-toggle{font-size:11px;font-weight:600;color:var(--green-text);padding:4px 7px;background:#f3f7ec;border-color:#c8d6b5}
+.topic-actions{margin-left:auto;display:flex;gap:4px;flex:none;align-items:center}
+.topic-actions button{font-size:11px;padding:4px 6px;border:0;background:none;color:var(--muted);font-weight:400}
+.topic-actions button:hover{background:#eef2e7;color:var(--green-text)}
+.topic.folded{flex-wrap:wrap;row-gap:4px;padding:7px 9px;background:#f4f7ee;border:1px solid #d7e0cc;border-radius:6px}
+.message-highlight .bubble{outline:2px solid #87b95a;box-shadow:0 0 0 4px #e4f2d3}
+@media(max-width:650px){.topic-main{gap:4px}.topic-label{max-width:66%}.topic-main:before,.topic-main:after{min-width:4px}.topic-summary{font-size:10px}.topic-toggle{padding:3px 4px;font-size:10px}}
+.composer{background:#e7e7dd;border-top:1px solid #c9cabe;padding:12px 22px 16px}
+.editor{min-height:100px;max-height:33vh;overflow:auto;resize:vertical;border:1px solid #bfc4b3;border-radius:6px;padding:10px 12px;background:white;white-space:pre-wrap;overflow-wrap:anywhere;outline:none;line-height:1.6}
+.editor:focus{border-color:var(--green-dark);box-shadow:0 0 0 2px #dbe9c9}
+.editor:empty:before{content:"質問・回答を貼り付け…";color:#91968a;pointer-events:none}
+.controls{margin-top:9px;justify-content:space-between;gap:10px}
+.controls button{flex:1;font-weight:700;padding:9px 13px;border-radius:21px;min-height:38px}
+.controls button:not(.primary){color:var(--green-text);border-color:#aebfa0}
+.datefield{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:7px 0}
+.datefield input{border:1px solid #bec5b4;padding:5px;border-radius:5px;background:white}
+.editing{background:#fff4d6;border:1px solid #e0ca91;padding:5px 9px;border-radius:6px;font-size:13px;margin-bottom:6px}
+.token{display:inline-flex;vertical-align:middle;align-items:center;gap:5px;max-width:100%;white-space:normal;border:1px solid #b6c7a1;background:#f1f7e8;color:var(--green-text);border-radius:5px;padding:2px 8px;margin:2px;cursor:pointer;user-select:none;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.token:hover{background:#e0edcf}.terminal-token{background:#e9efde;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.token img{max-width:180px;max-height:110px;object-fit:contain;border-radius:4px}
+.image-token{display:inline-flex;flex-direction:column;align-items:flex-start;padding:5px}.remove{font-weight:400;color:#718069;margin-left:5px}
+dialog{width:min(900px,95vw);max-height:91vh;border:1px solid #c0c7b3;border-radius:8px;padding:18px;color:var(--fg);background:#fff;box-shadow:0 12px 60px #0003}
+dialog::backdrop{background:#303b2b66}
+.dialog-head{display:block;margin-bottom:10px;font-weight:600;font-size:15px;color:var(--green-text)}dialog:focus{outline:none}
+.terminal-field{width:100%;height:52vh;min-height:160px;display:block;resize:vertical;white-space:pre;overflow:auto;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;border:1px solid #bfc7b4;border-radius:5px;padding:12px;background:#f8f9f3;color:#2c3826;tab-size:4}
+.clipboard-zone{border:2px dashed #b7c7a4;border-radius:6px;background:#f4f7ee;padding:26px 14px;text-align:center;color:var(--muted);outline:none}
+.clipboard-zone:focus{border-color:var(--green-dark);background:#edf4e1}
+.preview{display:block;max-width:100%;max-height:65vh;margin:auto}
+.dialog-actions{display:flex;align-items:center;gap:8px;justify-content:flex-start;margin-top:14px}.dialog-actions button{font-size:14px;font-weight:400;min-height:34px;padding:8px 13px;border:1px solid #c9cbbf;border-radius:6px;background:white;color:var(--fg)}.dialog-actions button:hover{background:#f1f6e8;border-color:#a9bc92}.dialog-actions .dialog-close{margin-left:auto}#imageDialog{width:fit-content;max-width:96vw;min-width:min(260px,96vw);max-height:94vh}#imageDialog .preview{max-width:calc(96vw - 38px);max-height:80vh;width:auto;height:auto}
+[hidden]{display:none!important}
+@media(max-width:650px){
+ .top{padding:10px;gap:7px}.title{width:100%;flex-basis:100%}.top .toolbar{width:100%}.top .toolbar button{flex:1}
+ .settings{padding:9px 10px 0;gap:7px}.settings #partner{width:180px}.settings #me{width:60px}.status{margin-left:0}
+ .palette{margin:9px 10px 10px;gap:6px}
+ .palette-label,.palette .note{display:none}.palette .tool{width:132px;height:38px;font-size:13px}
+ .bubble{max-width:100%;padding:9px}.mine .bubble{max-width:75%}
+ .composer{padding:10px}.editor{min-height:80px}.controls button{font-size:13px}
+}
+.composer-actions{display:flex;align-items:center;gap:10px;margin-top:9px;flex-wrap:wrap}
+.link-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.link-controls button{font-size:12px;color:var(--green-text);font-weight:600;padding:8px 10px}
+.composer-actions .controls{flex:1;min-width:230px;margin-top:0}
+.link-chip{display:inline-block;vertical-align:baseline;white-space:nowrap;max-width:100%;font-size:12px;line-height:1.4;margin:0 2px;color:var(--green-text);background:#edf5e3;border:1px solid #c2d4ac;border-radius:4px;padding:1px 4px;text-decoration:none;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+.link-chip:hover{background:#dbeacb}
+.editor .link-chip{cursor:default}
+.link-list{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;font-size:11px;color:var(--muted);max-width:100%;margin-top:4px}
+.link-list-heading{font-weight:600;color:var(--muted)}
+.link-list-item{display:flex;align-items:center;gap:3px;min-width:0;max-width:min(360px,100%);color:var(--green-text);text-decoration:none;line-height:1.4;padding:2px 4px;border-radius:4px}
+.link-list-item:hover{background:#e1ebd3;text-decoration:underline}
+.link-index{flex:none}.link-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.message.mine .link-list{max-width:75%;justify-content:flex-end}.message.other .link-list{max-width:100%}
+#editorLinks{margin:3px 0 0;padding:3px 8px;background:#f1f4e9;border:1px solid #d1d8c5;border-radius:5px}
+@media(max-width:650px){.composer-actions{gap:6px}.link-controls{flex-basis:100%}.composer-actions .controls{min-width:0}.message.mine .link-list{max-width:75%}}
+.table-embed{display:block;max-width:100%;min-width:0;margin:6px 0;border:1px solid #c3d0b3;border-radius:5px;background:#fff;white-space:normal;overflow:hidden}
+.table-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 7px;background:#eef3e6;border-bottom:1px solid #d9e2cf}
+.table-title{font-size:12px;font-weight:700;color:var(--green-text);margin-right:3px}
+.table-action{font-size:11px;padding:3px 6px;line-height:1.4;background:#fff;color:var(--green-text);border-radius:4px}
+.table-scroll{display:block;width:100%;overflow-x:auto;overflow-y:auto;max-width:100%;max-height:42vh;overscroll-behavior-x:contain}
+.embedded-table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px;color:var(--fg);background:white}
+.embedded-table th,.embedded-table td{border-right:1px solid #d6dacd;border-bottom:1px solid #d6dacd;padding:6px 9px;min-width:48px;max-width:330px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}
+.embedded-table th{background:#e3ecd5;font-weight:700;color:#3e5531}.embedded-table tr:nth-child(even) td{background:#f7f8f3}
+.table-collapsed{white-space:normal;padding:0;border-radius:5px;max-width:100%;overflow:hidden}.table-collapsed .table-toolbar{border:0;padding:3px 5px}
+#tableText{height:45vh;min-height:125px} .table-instructions{font-size:13px;color:var(--muted);margin:0 0 8px}
+/* Compact file list inside each collapsed section. */
+.folded-attachments{flex:1 0 100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 9px;font-size:11px;font-weight:400;color:var(--muted);border-top:1px solid #dde5d4;padding:4px 5px 0;min-width:0}
+.folded-attachments-title{font-weight:600;padding-top:1px;white-space:nowrap}
+.folded-files{min-width:0;display:flex;flex-direction:column;gap:1px}
+.folded-file-row{display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}
+.folded-file-row button{font-size:11px;font-weight:400;line-height:1.4;border:0;padding:1px 3px;background:none;white-space:normal;text-align:left}
+.folded-file-link{color:var(--green-text);overflow-wrap:anywhere;min-width:0}
+.folded-file-date{color:var(--muted);white-space:nowrap!important}
+.folded-file-row button:hover{background:#e1ebd3;text-decoration:underline}
+.attachment-empty{padding:22px;text-align:center;color:var(--muted)}
+.chat-search-form{display:flex;align-items:center;gap:0;margin-left:0;min-width:180px}
+.chat-search-form input{width:clamp(145px,19vw,260px);border:1px solid #c7cdbb;border-right:0;border-radius:5px 0 0 5px;height:38px;padding:6px 9px;background:white;color:var(--fg);font-size:13px}
+.chat-search-form button{display:flex;align-items:center;justify-content:center;width:40px;height:38px;border-radius:0 5px 5px 0;padding:8px;color:var(--green-text)}
+.chat-search-form svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.search-summary{font-size:13px;color:var(--muted);margin:0 0 8px}
+.search-results{max-height:68vh;overflow:auto;border:1px solid #d5decc;border-radius:6px}
+.search-result{display:block;width:100%;text-align:left;white-space:normal;padding:10px 12px;border:0;border-bottom:1px solid #e1e6d9;border-radius:0;color:var(--fg);background:#fff}
+.search-result:nth-child(even){background:#f6f8f2}.search-result:hover{background:#e9f1dc}
+.search-result:last-child{border-bottom:none}
+.search-result-meta{display:block;font-size:12px;font-weight:600;color:var(--green-text);margin-bottom:5px;overflow-wrap:anywhere}
+.search-snippet{display:block;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.search-match,.search-hit{background:#fbe99e;color:#3c412a;padding:0 1px;border-radius:2px}
+.search-node-highlight{outline:2px solid #d4b44e;outline-offset:2px}
+@media(max-width:650px){.chat-search-form{margin-left:0;flex:1}.chat-search-form input{width:100%;min-width:0}}
+.block-embed{display:block;max-width:100%;min-width:0;margin:5px 0;border:1px solid #c3d0b3;border-radius:5px;background:#fff;white-space:normal;overflow:hidden}
+.block-toolbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 7px;background:#eef3e6;border-bottom:1px solid #d9e2cf}
+.block-title{font-size:12px;font-weight:700;color:var(--green-text);margin-right:3px}
+.block-toolbar .block-action{font-size:11px;padding:3px 6px;line-height:1.4;background:white;color:var(--green-text);border-radius:4px}
+.block-collapsed{white-space:normal;padding:0;max-width:100%}.block-collapsed .block-toolbar{border:0;padding:3px 5px}
+.block-pre{display:block;width:100%;max-width:100%;min-width:0;margin:0;padding:10px 12px;overflow-x:auto;overflow-y:auto;overscroll-behavior-x:contain;max-height:42vh;white-space:pre;overflow-wrap:normal;word-break:normal;background:#f8f9f3;color:#303d2b;font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}
+.block-pre code{font:inherit;white-space:inherit;overflow-wrap:normal;word-break:normal}.block-pre code span{white-space:inherit;overflow-wrap:normal;word-break:normal}.syntax-comment{color:#7b826e}.syntax-string{color:#8f4e32}.syntax-number{color:#72519d}.syntax-keyword{color:#325f99;font-weight:600}
+.md-view{display:block;width:100%;max-width:100%;min-width:0;padding:10px 12px;max-height:42vh;overflow-x:auto;overflow-y:auto;overscroll-behavior-x:contain;overflow-wrap:normal;word-break:normal;background:white;font-size:14px}.md-view :is(h1,h2,h3,h4,h5,h6){margin:7px 0;color:var(--green-text);font-size:1.1em}.md-view p{margin:5px 0}.md-view ul,.md-view ol{margin:4px 0;padding-left:22px}.md-view blockquote{margin:4px 0;padding:3px 9px;border-left:3px solid #b7c7a4;color:var(--muted)}.md-inline-code{background:#edf1e7;padding:1px 4px;border-radius:3px}.md-view a{color:var(--green-text)}
+.block-language-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:var(--muted)}.block-language-row input{border:1px solid #bec5b4;border-radius:5px;padding:6px 8px;width:170px}
+.copyright{padding:4px 10px 5px;background:#e7e7dd;border-top:1px solid #d5d5ca;color:#686e63;text-align:center;font-size:10px;line-height:1.4}
+a[role="link"]{cursor:pointer}a[role="link"]:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="top"><input id="title" class="title" aria-label="チャットのタイトル" placeholder="チャットのタイトル"><div class="toolbar">
+<button id="saveHtml"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H5V3z"/><path d="M14 3v5h5M8 12h8M8 16h6"/></svg><span>HTML保存</span></button><button id="zip" title="Markdown・CSV・画像・添付ファイルをまとめる"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M12 3v2m-2 1h2m0 2h2m-2 2h-2m2 2h2m-2 2v3m-2 0h4v2h-4z"/></svg><span>ZIP保存</span></button>
+</div></div>
+<div class="settings"><label>相手 <input id="partner" placeholder="ChatGPT"></label><label>自分 <input id="me" placeholder="自分"></label><button id="clear">全やりとり削除</button><span id="status" class="status" role="status">保存状態を確認中</span><form id="chatSearchForm" class="chat-search-form"><input id="chatSearch" type="search" aria-label="チャット検索" placeholder="チャット内を検索"><button type="submit" aria-label="検索" title="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button></form></div>
+<div class="palette"><span class="palette-label">埋込ブロック</span><button class="tool" id="terminalTool" draggable="true" title="吹き出し・入力欄へドラッグ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m6 9 4 3-4 3m7 0h4"/></svg><span>LOG</span></button><button class="tool" id="cmdTool" draggable="true" title="コマンドを挿入"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6M13 18h7"/></svg><span>CMD</span></button><button class="tool" id="srcTool" draggable="true" title="ソースコードを挿入"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-6 7 6 7m8-14 6 7-6 7m-3-16-2 18"/></svg><span>SRC</span></button><button class="tool" id="mdTool" draggable="true" title="Markdownを挿入"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6 15V9l3 3 3-3v6m3-3 3 3 3-3m-3 3V9"/></svg><span>MD</span></button><button class="tool" id="tableTool" draggable="true" title="表を吹き出し・入力欄へドラッグ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></svg><span>表</span></button><button class="tool" id="topicTool" draggable="true" title="吹き出しの間へドラッグ"><svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 18h18M3 12h5m8 0h5"/><rect x="9" y="10" width="6" height="4" rx="1"/></svg><span>区切り</span></button></div>
+</header>
+<main id="history" aria-label="チャット履歴"></main>
+<section class="composer">
+<div class="editing" id="editing" hidden>コメントを編集中</div>
+<div class="datefield" id="datefield" hidden><label for="editTime">日時</label><input type="datetime-local" id="editTime" step="1"></div>
+
+<div id="editor" class="editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="コメント入力" spellcheck="false"></div>
+<div id="editorLinks" hidden></div><div class="composer-actions"><div class="link-controls"><button id="convertLinks">リンクをアイコンに置換</button><button id="restoreLinks">リンク置換を解除</button></div><div class="controls" id="addControls"><button id="addOther">← 相手として追加</button><button id="addMine" class="primary">自分として追加 →</button></div>
+<div class="controls" id="editControls" hidden><button id="cancelEdit">キャンセル</button><button id="saveEdit" class="primary">変更を保存</button></div></div>
+
+</section>
+<footer class="copyright">&copy; 2026 nonbiri-yama. All rights reserved.</footer>
+</div>
+<dialog id="terminalDialog"><div class="dialog-head" id="terminalTitle">LOG</div><label class="block-language-row" id="blockLanguageRow" hidden>言語 <input id="blockLanguage" list="blockLanguages" placeholder="例: c, bash, python"><datalist id="blockLanguages"><option value="bash"><option value="c"><option value="cpp"><option value="python"><option value="javascript"><option value="typescript"><option value="html"><option value="css"><option value="json"><option value="yaml"><option value="sql"><option value="rust"><option value="go"><option value="text"></datalist></label><textarea class="terminal-field" id="terminalText" placeholder="コマンドや実行結果を貼り付け…" spellcheck="false"></textarea><div class="dialog-actions"><button id="terminalCopy">コピー</button><button id="terminalClose" class="dialog-close">閉じる</button></div></dialog>
+<dialog id="imageDialog" tabindex="-1"><img class="preview" id="imagePreview" alt=""><div class="dialog-actions"><button id="imageDownload">画像を保存</button><button id="imageClose" class="dialog-close">閉じる</button></div></dialog>
+<dialog id="attachmentDialog"><div class="dialog-head">画像・添付ファイル</div><div id="clipboardZone" class="clipboard-zone" tabindex="0">ここにクリップボードの画像を貼り付け（⌘V / Ctrl+V）<br>またはファイルをドロップ</div><div class="dialog-actions"><button id="readClipboard">クリップボードから取得</button><button id="chooseFiles">ファイルを選択</button><input id="files" type="file" multiple hidden><button id="attachmentClose" class="dialog-close">閉じる</button></div></dialog>
+<dialog id="tableDialog"><div class="dialog-head">表データ</div><p class="table-instructions">Numbers / Excel からコピーしたセル範囲を貼り付けてください。タブ区切り、CSV、Markdown表にも対応。</p><textarea class="terminal-field" id="tableText" placeholder="表のセル範囲を貼り付け…" spellcheck="false"></textarea><div class="dialog-actions"><button id="tableSave">表を保存</button><button id="tableClose" class="dialog-close">キャンセル</button></div></dialog>
+<dialog id="chatSearchDialog" tabindex="-1"><div class="dialog-head" id="chatSearchTitle">検索結果</div><p id="chatSearchSummary" class="search-summary"></p><div id="chatSearchResults" class="search-results"></div><div class="dialog-actions"><button id="chatSearchClose" class="dialog-close">閉じる</button></div></dialog>
+<script type="application/json" id="snapshot">{"version":2,"title":"新しいチャット","partner":"ChatGPT","me":"自分","items":[],"draft":[],"updatedAt":0}</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), editor=$("editor"), historyEl=$("history");
+const clone=v=>JSON.parse(JSON.stringify(v));
+const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2);
+const blank=()=>({version:2,title:"新しいチャット",partner:"ChatGPT",me:"自分",items:[],draft:[],updatedAt:0});
+const key="chat-history-v2:"+location.href.split("#")[0];
+let state=blank(), db=null, storageMode="", editId=null, savedDraft=[], editParts=[], editorCompact=false, tokens=new Map(), savedRange=null, terminalTarget=null, imageTarget=null;
+let writeQueue=Promise.resolve(), revision=0;
+const textPart=text=>({kind:"text",text});
+const roleName=role=>role==="mine"?(state.me||"自分"):(state.partner||"相手");
+const dateLocal=iso=>{const d=new Date(iso),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())};
+const fmt=iso=>dateLocal(iso).replace("T"," ");
+function status(text,error=false){$("status").textContent=text;$("status").classList.toggle("error",error)}
+function count(){return state.items.filter(x=>x.type==="message").length}
+function statusSaved(){status(count()+" 件・自動保存済み")}
+function openDB(){return new Promise((resolve,reject)=>{if(!globalThis.indexedDB)return reject(Error("no IndexedDB"));let r=indexedDB.open("chat-history-v2",1);r.onupgradeneeded=()=>r.result.createObjectStore("chats");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("blocked"));});}
+function dbRead(){return new Promise((resolve,reject)=>{const r=db.transaction("chats","readonly").objectStore("chats").get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});}
+function dbWrite(value){return new Promise((resolve,reject)=>{const t=db.transaction("chats","readwrite");t.objectStore("chats").put(value,key);t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)});}
+function save(){state.updatedAt=Math.max(Date.now(),state.updatedAt+1);const value=clone(state),n=++revision;status("保存中…");
+writeQueue=writeQueue.catch(()=>{}).then(async()=>{try{if(db)await dbWrite(value);else localStorage.setItem(key,JSON.stringify(value));if(n===revision)statusSaved();}catch(e){if(n===revision)status("自動保存失敗・HTML保存で退避してください",true)}});return writeQueue;}
+function valid(s){return s&&s.version===2&&Array.isArray(s.items)&&Array.isArray(s.draft)}
+async function init(){let embedded;try{embedded=JSON.parse($("snapshot").textContent)}catch(e){}if(valid(embedded))state=embedded;
+let stored;try{db=await openDB();stored=await dbRead();storageMode="IndexedDB"}catch(e){db=null;try{stored=JSON.parse(localStorage.getItem(key)||"null");storageMode="localStorage"}catch(_){}}
+if(valid(stored)&&stored.updatedAt>state.updatedAt)state=stored;
+
+$("title").value=state.title;$("partner").value=state.partner;$("me").value=state.me;document.title=state.title||"チャット履歴ツール";$("editing").hidden=$("datefield").hidden=$("editControls").hidden=true;$("addControls").hidden=false;renderEditor(state.draft);render(true);await save();}
+function btn(label,fn,cls=""){const b=document.createElement("button");b.textContent=label;b.type="button";b.className=cls;b.onclick=fn;return b}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+function localImageData(p){return typeof p.data==="string"&&/^data:image\/[^;,]+;base64,[A-Za-z0-9+/=]*$/i.test(p.data)}
+function isImage(p){return p.kind==="file"&&/^image\/(png|jpeg|gif|webp|bmp|avif|x-icon|svg\+xml)$/i.test(p.mime)}
+function tokenLabel(p){return p.kind==="terminal"?"▣ 端末ログ"+(p.text?" ("+p.text.split("\n").length+"行)":""):p.kind==="file"?"📎 "+p.name:""}
+function makeToken(p,editable){if(p.kind==="terminal")return blockPartNode(p,editable);if(p.kind==="table")return tablePartNode(p,editable);const node=el("span","token"+(p.kind==="terminal"?" terminal-token":isImage(p)?" image-token":""));node.contentEditable="false";node.tabIndex=0;node.setAttribute("role","button");
+if(isImage(p)&&localImageData(p)){const img=el("img");img.src=p.data;img.alt=p.name;node.append(img)}node.append(document.createTextNode(tokenLabel(p)));
+if(editable){tokens.set(p.id,p);node.dataset.token=p.id;const rm=el("span","remove","×");rm.title="埋め込みを削除";rm.onclick=e=>{e.stopPropagation();node.remove();changed()};node.append(rm)}
+const open=()=>p.kind==="terminal"?openTerminal(p,editable):openFile(p);node.onclick=open;node.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}};return node;}
+// Compact surplus blank lines in ordinary chat text; preserve fenced code exactly.
+function compactText(value){
+  const lines=String(value).replace(/\r\n?/g,"\n").split("\n"),out=[];
+  let fence=null;
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i],match=line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if(fence){
+      out.push(line);
+      if(match&&match[1][0]===fence.char&&match[1].length>=fence.length&&!match[2].trim())fence=null;
+    }else if(match){
+      fence={char:match[1][0],length:match[1].length};out.push(line);
+    }else if(line.trim()||i===0||i===lines.length-1){
+      out.push(line.trim()?line:"");
+    }
+  }
+  return out.join("\n");
+}
+// Link formatting is a view only; the original copied text remains in the model.
+function normalizeLink(url){
+  try{const u=new URL(url.replace(/\\([&()\[\]#?=.,;:_!~+\-])/g,"$1"));return ["http:","https:"].includes(u.protocol)?u.href:null}catch(e){return null}
+}
+function splitLinks(text){
+  const result=[];const pattern=/!?\[([^\]\n]*)\]\((?=https?:\/\/)|https?:\/\//gi;let cursor=0,m;
+  while((m=pattern.exec(text))){
+    const start=m.index,markdown=m[1]!==undefined;let end,url,label="";
+    if(markdown){
+      const urlStart=pattern.lastIndex;let depth=0,i=urlStart;
+      for(;i<text.length;i++){const ch=text[i];if(ch==="\\"&&i+1<text.length){i++;continue}if(ch==="(")depth++;else if(ch===")"){if(depth===0)break;depth--}if(ch==="\n")break}
+      if(text[i]!==")")continue;url=text.slice(urlStart,i);end=i+1;label=m[1];
+    }else{
+      let i=pattern.lastIndex;while(i<text.length&&!/[\s<>"'\[\]{}、。！，；：]/.test(text[i]))i++;
+      end=i;while(end>start&&/[.,;:!?]/.test(text[end-1]))end--;
+      let raw=text.slice(start,end),opens=(raw.match(/\(/g)||[]).length,closes=(raw.match(/\)/g)||[]).length;
+      while(raw.endsWith(")")&&closes>opens){end--;closes--;raw=raw.slice(0,-1)}
+      url=text.slice(start,end);
+    }
+    const href=normalizeLink(url);if(!href||end<=start)continue;
+    if(start>cursor)result.push({text:text.slice(cursor,start)});
+    result.push({raw:text.slice(start,end),href,label:markdown&&!/^!?image$/i.test(label)&&!m[0].startsWith("!")?label:""});
+    cursor=end;pattern.lastIndex=end;
+  }
+  if(cursor<text.length)result.push({text:text.slice(cursor)});return result;
+}
+function collectLinks(parts){const map=new Map();for(const p of parts||[])if(p.kind==="text")for(const piece of splitLinks(compactText(p.text)))if(piece.href&&!map.has(piece.href))map.set(piece.href,{number:map.size+1,href:piece.href,label:piece.label});return map}
+function linkCaption(piece,number){return (piece.label?piece.label+" ":"")+"🔗"+number}
+// External navigation is opt-in only: no external href, preloading, or automatic requests.
+function bindExternalLink(node,url){
+  const href=normalizeLink(url);if(!href)return;
+  node.setAttribute("role","link");node.tabIndex=0;node.title=href;
+  const open=e=>{if(!e.isTrusted)return;e.preventDefault();window.open(href,"_blank","noopener,noreferrer")};
+  node.addEventListener("click",open);
+  node.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" ")open(e)});
+}
+function linkNode(piece,registry,editable){
+  const n=el(editable?"span":"a","link-chip");const entry=registry.get(piece.href);
+  n.textContent=linkCaption(piece,entry?.number||registry.size+1);n.title=piece.href;
+  if(editable){n.contentEditable="false";n.dataset.linkRaw=piece.raw;n.dataset.linkHref=piece.href;n.dataset.linkLabel=piece.label;}
+  else{bindExternalLink(n,piece.href);n.dataset.linkRaw=piece.raw;}
+  return n;
+}
+function textNodes(text,compact,registry,editable){
+  const value=compactText(text);
+  if(!compact)return [document.createTextNode(value)];
+  return splitLinks(value).map(piece=>piece.href?linkNode(piece,registry,editable):document.createTextNode(piece.text));
+}
+function linkList(registry){
+  const box=el("div","link-list");box.append(el("span","link-list-heading","リンク一覧"));
+  for(const [href,entry] of registry){
+    const a=el("a","link-list-item");bindExternalLink(a,href);
+    a.append(el("span","link-index","🔗"+entry.number),el("span","link-url",href));box.append(a);
+  }return box;
+}
+function refreshEditorLinks(parts){
+  const registry=collectLinks(parts);const list=$("editorLinks");list.replaceChildren();list.hidden=!editorCompact||!registry.size;
+  if(!list.hidden)list.append(linkList(registry));
+  if(editorCompact)for(const n of editor.querySelectorAll("[data-link-raw]")){const entry=registry.get(n.dataset.linkHref);if(entry)n.textContent=linkCaption({label:n.dataset.linkLabel},entry.number)}
+  $("convertLinks").disabled=!registry.size;$("restoreLinks").disabled=!editorCompact;
+}
+function insertParts(parts,at){
+  const compact=editorCompact,reg=collectLinks([...getParts(),...parts]),nodes=[];
+  for(const p of parts){if(p.kind==="text")nodes.push(...textNodes(p.text,compact,reg,true));else nodes.push(makeToken(p,true))}
+  if(nodes.length)insertNodes(nodes,at);
+}
+function insertText(text,at){insertParts(pasteTextParts(text),at)}
+function toggleLinks(compact){
+  const parts=getParts();if(!hasContent(parts))return;
+  editorCompact=compact;if(!editId)state.draftCompactLinks=compact;
+  renderEditor(parts,compact);changed();editor.focus();
+}
+$("convertLinks").onclick=()=>toggleLinks(true);
+$("restoreLinks").onclick=()=>toggleLinks(false);
+
+// Tables are stored as cell arrays, not HTML, so exports and edits are lossless.
+function rectangular(rows){
+  const width=rows.reduce((m,r)=>Math.max(m,r.length),1);return rows.map(r=>Array.from({length:width},(_,i)=>String(r[i]??"")));
+}
+function parseDelimited(text,delimiter){
+  const s=String(text).replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n"),rows=[];let row=[],field="",quoted=false;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];if(quoted){if(c==='"'){if(s[i+1]==='"'){field+='"';i++}else quoted=false}else field+=c}
+    else if(c==='"'&&!field)quoted=true;else if(c===delimiter){row.push(field);field=""}else if(c==="\n"){row.push(field);rows.push(row);row=[];field=""}else field+=c;
+  }
+  if(row.length||field||(!rows.length&&s)) {row.push(field);rows.push(row)}
+  if(quoted)throw Error("引用符が閉じていません。");
+  return rows;
+}
+function tableDelimiter(rows,delimiter){
+  return rows.map(row=>row.map(value=>{const s=String(value);return s.includes(delimiter)||/["\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(delimiter)).join("\n");
+}
+const tableCsv=rows=>tableDelimiter(rows,",");
+const tableTsv=rows=>tableDelimiter(rows,"\t");
+function tableMd(rows){
+  const data=rectangular(rows),cell=s=>String(s).replace(/\\/g,"\\\\").replace(/\|/g,"\\|").replace(/\r?\n/g,"<br>");
+  if(!data.length)return "";
+  const line=row=>"| "+row.map(cell).join(" | ")+" |";
+  return [line(data[0]),line(data[0].map(()=> "---")),...data.slice(1).map(line)].join("\n");
+}
+function mdCells(line){
+  let s=line.trim();if(s.startsWith("|"))s=s.slice(1);if(s.endsWith("|")&&!s.endsWith("\\|"))s=s.slice(0,-1);
+  const cells=[];let value="";for(let i=0;i<s.length;i++){const c=s[i];if(c==="\\"&&s[i+1]==="|"){value+="|";i++}else if(c==="|"){cells.push(value.trim());value=""}else value+=c}cells.push(value.trim());
+  return cells.map(c=>c.replace(/<br\s*\/?\s*>/gi,"\n"));
+}
+function parseMdTable(text){
+  const lines=text.trim().split(/\r?\n/);if(lines.length<2||!lines[0].includes("|")||!lines[1].includes("|"))return null;
+  const head=mdCells(lines[0]),sep=mdCells(lines[1]);if(head.length<2||sep.length!==head.length||!sep.every(c=>/^:?-{3,}:?$/.test(c)))return null;
+  const rest=lines.slice(2).map(mdCells);if(rest.some(r=>r.length!==head.length))return null;
+  return rectangular([head,...rest]);
+}
+function cellText(cell){
+  const clone=cell.cloneNode(true);clone.querySelectorAll("br").forEach(n=>n.replaceWith("\n"));clone.querySelectorAll("script,style").forEach(n=>n.remove());return clone.textContent.replace(/\u00a0/g," ");
+}
+function htmlTable(html){
+  if(!html||!/<table\b/i.test(html))return null;
+  const template=document.createElement("template");template.innerHTML=html;const t=template.content.querySelector("table");if(!t)return null;
+  return htmlTableRows(t);
+}
+function clipboardTable(dt){
+  const text=dt?.getData("text/plain")||"",html=dt?.getData("text/html")||"";
+  // Spreadsheet clipboard payloads commonly provide an HTML table or tab-separated cells.
+  try{const rows=htmlTable(html);if(rows&&rows.length)return rows}catch(e){}
+  const md=parseMdTable(text);if(md)return md;
+  if(!text.includes("\t"))return null;
+  try{const rows=parseDelimited(text,"\t");if(rows.length&&rows.some(r=>r.length>1))return rectangular(rows)}catch(e){}
+  return null;
+}
+// Convert each Markdown table separately, without discarding surrounding prose.
+function pastedTableLine(line){
+  let s=line.trim();
+  // ChatGPT/macOS rich text copies can add escaped outer pipes and hard-break backslashes.
+  if(s.endsWith("\\"))s=s.slice(0,-1).trimEnd();
+  s=s.replace(/^\\\|/,"|").replace(/\\\|$/,"|");
+  return s;
+}
+function splitMarkdownTables(value){
+  const lines=String(value).replace(/\r\n?/g,"\n").split("\n"),out=[];let plain=[];
+  const flush=()=>{if(plain.length){out.push(textPart(plain.join("\n")));plain=[]}};
+  for(let i=0;i<lines.length;){
+    const head=pastedTableLine(lines[i]),sep=i+1<lines.length?pastedTableLine(lines[i+1]):"";
+    const isPipe=s=>s.startsWith("|")&&s.endsWith("|");
+    const header=isPipe(head)&&isPipe(sep)?parseMdTable(head+"\n"+sep):null;
+    if(!header){plain.push(lines[i++]);continue}
+    let end=i+2,tableLines=[head,sep];
+    while(end<lines.length){
+      const row=pastedTableLine(lines[end]);
+      if(!isPipe(row)||mdCells(row).length!==header[0].length)break;
+      // A new header plus separator belongs to a separate table.
+      const next=end+1<lines.length?pastedTableLine(lines[end+1]):"";
+      if(isPipe(next)&&parseMdTable(row+"\n"+next))break;
+      tableLines.push(row);end++;
+    }
+    const rows=parseMdTable(tableLines.join("\n"));
+    if(!rows){plain.push(lines[i++]);continue}
+    flush();out.push(makeTablePart(rows));i=end;
+  }
+  flush();return out;
+}
+function copyTransport(text){return /(?:^|\n)\\\|[^\n]*\|\\?(?:\n|$)/.test(text)&&/\\(?:\n|$)/.test(text)}
+function decodeTransportText(text){
+  return text.replace(/\\(?=\n|$)/g,"").replace(/\\([:()[\]`])/g,"$1");
+}
+function pasteTextParts(text){
+  const transport=copyTransport(text);
+  // Recognize fenced blocks before tables so pipes inside code are not touched.
+  return parseFencedBlocks(text).flatMap(p=>p.kind==="text"?splitMarkdownTables(p.text).map(x=>x.kind==="text"&&transport?textPart(decodeTransportText(x.text)):x):[p]);
+}
+function htmlTableRows(t){
+  const grid=[];for(const [ri,row] of Array.from(t.rows).entries()){
+    grid[ri]||=[];let ci=0;
+    for(const cell of row.cells){
+      while(grid[ri][ci]!==undefined)ci++;
+      const cs=Math.min(100,Math.max(1,cell.colSpan||1)),rs=Math.min(100,Math.max(1,cell.rowSpan||1));grid[ri][ci]=cellText(cell);
+      for(let y=0;y<rs;y++){grid[ri+y]||=[];for(let x=0;x<cs;x++)if(x||y)grid[ri+y][ci+x]=""}ci+=cs;
+    }
+  }return grid.length?rectangular(grid):null;
+}
+function clipboardHtmlParts(html){
+  if(!html||!/<table\b/i.test(html))return null;
+  // Template content is inert. Only text and structured cells are read out.
+  const template=document.createElement("template");template.innerHTML=html;
+  const parts=[];let pending="";
+  const add=s=>{pending+=s};
+  const newline=()=>{if(pending&&!pending.endsWith("\n"))pending+="\n"};
+  const flush=()=>{if(pending.trim()){parts.push(textPart(pending.trim()))}pending=""};
+  function visit(node){
+    if(node.nodeType===3){add(node.nodeValue);return}
+    if(node.nodeType!==1){for(const child of node.childNodes||[])visit(child);return}
+    const tag=node.tagName.toUpperCase();
+    if(["SCRIPT","STYLE","HEAD","META","LINK","SVG","NOSCRIPT","IFRAME","OBJECT","TEMPLATE"].includes(tag))return;
+    if(tag==="TABLE"){const rows=htmlTableRows(node);if(rows){flush();parts.push(makeTablePart(rows));return}}
+    if(tag==="PRE"){
+      const code=node.querySelector("code")||node,lang=(code.className?.match?.(/(?:^|\s)language-([\w+.#-]+)/)||[])[1]||"";
+      flush();parts.push(newBlock(classifyFence(lang,code.textContent),code.textContent.replace(/\n$/,""),lang));return;
+    }
+    if(tag==="BR"){add("\n");return}
+    if(tag==="IMG"){if(node.getAttribute("alt"))add(node.getAttribute("alt"));return}
+    if(tag==="A"){
+      const label=node.textContent,href=normalizeLink(node.getAttribute("href")||"");
+      add(href&&label&&label!==href?"["+label+"]("+href+")":href||label);return;
+    }
+    const block=/^(P|DIV|SECTION|ARTICLE|H[1-6]|LI|UL|OL|BLOCKQUOTE|HR|HEADER|FOOTER)$/.test(tag);
+    if(block)newline();for(const child of node.childNodes)visit(child);if(block)newline();
+  }
+  visit(template.content);flush();return parts.some(p=>p.kind==="table")?parts:null;
+}
+function clipboardParts(dt){
+  const text=dt?.getData("text/plain")||"",html=dt?.getData("text/html")||"";
+  const plain=pasteTextParts(text);
+  if(plain.some(p=>p.kind==="table"))return plain;
+  if(html&&/<table\b/i.test(html)){
+    try{
+      const rich=clipboardHtmlParts(html);
+      if(rich){
+        if(rich.some(p=>p.kind!=="table")||!text.trim())return rich;
+        // Some clipboard producers supply only the table in HTML, but more
+        // content in plain text. Never discard that additional content.
+        const normalized=x=>x.replace(/\s+/g,"");
+        const cells=rich.flatMap(p=>p.rows.flat()).join("");
+        if(normalized(text)===normalized(cells))return rich;
+        if(text.includes("\t")){
+          const rows=parseDelimited(text,"\t");
+          if(rows.length&&rows[0].length>1&&rows.every(r=>r.length===rows[0].length))return rich;
+        }
+        return plain;
+      }
+    }catch(e){}
+  }
+  if(plain.some(p=>p.kind==="terminal"))return plain;
+  if(text.includes("\t")){
+    try{const rows=parseDelimited(text,"\t");if(rows.length&&rows[0].length>1&&rows.every(r=>r.length===rows[0].length))return [makeTablePart(rows)]}catch(e){}
+  }
+  return plain;
+}
+
+function tableInput(text,format){
+  const md=parseMdTable(text);if(md)return md;
+  const delimiter=format==="tsv"?"\t":text.includes("\t")?"\t":text.includes(",")?",":"\t";
+  return rectangular(parseDelimited(text,delimiter));
+}
+function makeTablePart(rows){return {kind:"table",id:uid(),rows:rectangular(rows),collapsed:false}}
+function tablePartNode(p,editable){
+  const node=el("span",p.collapsed?"token table-collapsed":"table-embed");node.contentEditable="false";
+  if(editable){tokens.set(p.id,p);node.dataset.token=p.id}
+  const toolbar=el("span","table-toolbar"),dims=p.rows.length+"行 × "+(p.rows[0]?.length||0)+"列";
+  toolbar.append(el("span","table-title","▦ 表 "+dims));
+  const update=()=>{if(editable){node.replaceWith(tablePartNode(p,true));changed()}else{save();render()}};
+  toolbar.append(btn(p.collapsed?"表示":"非表示",()=>{p.collapsed=!p.collapsed;update()},"table-action"));
+  if(!p.collapsed){
+    toolbar.append(btn("CSVコピー",()=>copyText(tableCsv(p.rows)),"table-action"),btn("MDコピー",()=>copyText(tableMd(p.rows)),"table-action"),btn("編集",()=>openTable(p,editable),"table-action"));
+  }
+  if(editable)toolbar.append(btn("×",()=>{node.remove();changed()},"table-action"));
+  node.append(toolbar);
+  if(!p.collapsed){
+    const box=el("span","table-scroll"),table=el("table","embedded-table");
+    for(const [i,row] of p.rows.entries()){const tr=el("tr");for(const value of row)tr.append(el(i===0?"th":"td","",value));table.append(tr)}
+    box.append(table);node.append(box);
+  }
+  return node;
+}
+let tableTarget=null;
+function openTable(p,editable,at=null){
+  tableTarget={p,editable,format:p?"tsv":null,at:rangeInEditor(at)?at.cloneRange():null};
+  $("tableText").value=p?tableTsv(p.rows):"";$("tableDialog").showModal();$("tableText").focus();
+}
+function insertTable(rows,at){insertNodes([makeToken(makeTablePart(rows),true)],at)}
+function saveTable(){
+  if(!tableTarget)return;const {p,editable,at}=tableTarget;let rows;
+  try{rows=tableInput($("tableText").value,tableTarget.format)}catch(e){return alert("表の形式を確認してください: "+e.message)}
+  if(!rows.length||!rows.some(r=>r.some(v=>v!=="")))return alert("表のセルを貼り付けてください。");
+  $("tableDialog").close();
+  if(!p){insertTable(rows,rangeInEditor(at)?at:savedRange);return}
+  p.rows=rows;
+  if(editable){const node=Array.from(editor.querySelectorAll("[data-token]")).find(n=>n.dataset.token===p.id);if(node)node.replaceWith(tablePartNode(p,true));changed()}else{save();render()}
+}
+$("tableClose").onclick=()=>$("tableDialog").close();
+$("tableSave").onclick=saveTable;
+$("tableText").addEventListener("paste",e=>{const rows=clipboardTable(e.clipboardData);if(rows){e.preventDefault();if(tableTarget)tableTarget.format="tsv";$("tableText").value=tableTsv(rows)}});
+
+// LOG/CMD/SRC/MD share the original terminal data structure for backwards compatibility.
+function blockType(p){return ["LOG","CMD","SRC","MD"].includes(p.blockType)?p.blockType:"LOG"}
+function defaultLanguage(type){return type==="CMD"?"bash":type==="MD"?"markdown":"text"}
+function blockLanguage(p){return typeof p.language==="string"&&p.language?p.language:defaultLanguage(blockType(p))}
+function isBlockCollapsed(p){return typeof p.collapsed==="boolean"?p.collapsed:blockType(p)==="LOG"}
+function newBlock(type,text="",language=""){return {kind:"terminal",id:uid(),blockType:type,text,language:language||defaultLanguage(type),collapsed:type==="LOG",mdPreview:false}}
+function classifyFence(language,text){
+  const lang=language.trim().split(/\s+/)[0].toLowerCase();
+  if(["md","markdown"].includes(lang))return "MD";
+  if(["log","console","terminal","output","text","plaintext"].includes(lang))return "LOG";
+  if(["bash","sh","shell","zsh","fish","shellscript","powershell","cmd"].includes(lang))return /^[ \t]*(?:\w+@\S+[^\n]*[$#]|\[[^\]]+\][#$]|[$])\s/m.test(text)?"LOG":"CMD";
+  return "SRC";
+}
+function parseFencedBlocks(value){
+  const text=String(value).replace(/\r\n?/g,"\n"),out=[];let cursor=0;
+  const opening=/^ {0,3}(\x60{3,}|~{3,})([^\n]*)\n/gm;let m;
+  while((m=opening.exec(text))){
+    const start=m.index,contentStart=opening.lastIndex,fence=m[1],lang=m[2].trim().split(/\s+/)[0]||"";
+    let pos=contentStart,closeStart=-1,closeEnd=-1;
+    while(pos<text.length){
+      const next=text.indexOf("\n",pos),end=next<0?text.length:next,line=text.slice(pos,end),close=line.match(/^ {0,3}(\x60{3,}|~{3,})[ \t]*$/);
+      if(close&&close[1][0]===fence[0]&&close[1].length>=fence.length){closeStart=pos;closeEnd=end;break}
+      if(next<0)break;pos=next+1;
+    }
+    if(closeStart<0)continue;
+    if(start>cursor)out.push(textPart(text.slice(cursor,start)));
+    const content=text.slice(contentStart,closeStart).replace(/\n$/,"");
+    out.push(newBlock(classifyFence(lang,content),content,lang));cursor=closeEnd;opening.lastIndex=closeEnd;
+  }
+  if(cursor<text.length)out.push(textPart(text.slice(cursor)));
+  return out.length?out:[textPart(text)];
+}
+const codeKeywords=new Set("if else elif fi then for foreach while do done case esac in switch return break continue function def class import from as try except finally throw catch public private protected static const let var int char void long short float double struct union enum typedef unsigned signed bool boolean true false null None True False new delete sizeof include define async await yield with pass raise lambda print echo printf export unset local sudo cd grep cat ls make gcc curl git".split(" "));
+function codeView(text,language,type){
+  const pre=el("pre","block-pre"),code=el("code");pre.append(code);
+  if(type==="LOG"||type==="MD"){code.textContent=text;return pre}
+  const lang=String(language).toLowerCase(),common=/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b|\b[A-Za-z_$][\w$]*\b)/.source;
+  const comment=/^(bash|sh|shell|zsh|fish|python|py|yaml|yml|ruby|rb|perl|r|shellscript)$/.test(lang)?/#[^\n]*/.source:/^(html|xml|svg)$/.test(lang)?/<!--[\s\S]*?-->/.source:/^(json|text)$/.test(lang)?"":/\/\*[\s\S]*?\*\/|\/\/[^\n]*/.source;
+  const tokens=new RegExp((comment?comment+"|":"")+common,"g");
+  let i=0,m;while((m=tokens.exec(text))){if(m.index>i)code.append(document.createTextNode(text.slice(i,m.index)));const v=m[0];let cls="";
+    if(v.startsWith("//")||v.startsWith("/*")||v.startsWith("#")||v.startsWith("<!--"))cls="syntax-comment";
+    else if(v.startsWith('"')||v.startsWith("'"))cls="syntax-string";
+    else if(/^\d/.test(v))cls="syntax-number";
+    else if(codeKeywords.has(v))cls="syntax-keyword";
+    code.append(cls?el("span",cls,v):document.createTextNode(v));i=tokens.lastIndex;
+  }if(i<text.length)code.append(document.createTextNode(text.slice(i)));return pre;
+}
+function mdInline(parent,text){
+  const re=/(\x60([^\x60\n]+)\x60)|\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;let i=0,m;
+  while((m=re.exec(text))){if(m.index>i)parent.append(document.createTextNode(text.slice(i,m.index)));
+    if(m[1])parent.append(el("code","md-inline-code",m[2]));else if(m[3])parent.append(el("strong","",m[3]));
+    else{const href=normalizeLink(m[5]);if(href){const a=el("a","",m[4]);bindExternalLink(a,href);parent.append(a)}else parent.append(document.createTextNode(m[0]))}i=re.lastIndex;
+  }if(i<text.length)parent.append(document.createTextNode(text.slice(i)));
+}
+function markdownView(text){
+  const box=el("div","md-view");let list=null,lastKind="";
+  for(const p of parseFencedBlocks(text)){
+    if(p.kind==="terminal"){box.append(codeView(p.text,blockLanguage(p),blockType(p)));list=null;lastKind="";continue}
+    const lines=p.text.split("\n");for(let i=0;i<lines.length;i++){
+      const line=lines[i],head=line.match(/^(#{1,6})\s+(.*)$/),li=line.match(/^\s*([-*+]\s+|\d+\.\s+)(.*)$/),quote=line.match(/^>\s?(.*)$/);
+      if(!line.trim()){list=null;lastKind="";continue}
+      if(line.includes("|")&&i+1<lines.length&&lines[i+1].includes("|")){
+        let end=i+2;while(end<lines.length&&lines[end].includes("|")&&lines[end].trim())end++;
+        const rows=parseMdTable(lines.slice(i,end).join("\n"));if(rows){const table=el("table","embedded-table"),wrap=el("div","table-scroll");for(const [r,row] of rows.entries()){const tr=el("tr");for(const v of row)tr.append(el(r===0?"th":"td","",v));table.append(tr)}wrap.append(table);box.append(wrap);i=end-1;list=null;lastKind="";continue}
+      }
+      if(li){const kind=/^\d/.test(li[1])?"ol":"ul";if(lastKind!==kind){list=el(kind);box.append(list);lastKind=kind}const item=el("li");mdInline(item,li[2]);list.append(item);continue}
+      list=null;lastKind="";
+      const row=head?el("h"+head[1].length):quote?el("blockquote"):el("p");mdInline(row,head?head[2]:quote?quote[1]:line);box.append(row);
+    }
+  }return box;
+}
+// Conservative line-oriented sudo editing: do not rewrite sudo options,
+// comments, shell grammar, here-document contents, or line continuations.
+function transformSudo(text,add){
+  const pieces=String(text).split(/(\r\n|\n|\r)/),heredocs=[];let continued=false;
+  const shellWords=/^(?:if|then|elif|else|fi|for|while|until|do|done|case|esac|select|function|in|time|coproc|cd|export|unset|source|alias|unalias|set|shopt|umask|read|return|exit|break|continue|local|declare|typeset|trap|exec|shift|wait|jobs|fg|bg|eval|builtin|command)\b/;
+  for(let i=0;i<pieces.length;i+=2){
+    const original=pieces[i],body=original.trimStart();
+    if(heredocs.length){
+      const h=heredocs[0],line=h.stripTabs?original.replace(/^\t+/,""):original;
+      if(line===h.end)heredocs.shift();continue;
+    }
+    if(!continued&&body&&!body.startsWith("#")){
+      if(add){
+        if(!/^sudo(?:[ \t]|$)/.test(body)&&!shellWords.test(body)&&!/^\w+=/.test(body)&&!/^\s*[!({[};|&<>]/.test(body)&&!/^\.(?:[ \t]|$)/.test(body)&&/^[A-Za-z0-9_./]/.test(body)){
+          pieces[i]=original.slice(0,original.length-body.length)+"sudo "+body;
+        }
+      }else{
+        // Keep sudo -u/-E/-i/etc. as those options change command semantics.
+        pieces[i]=original.replace(/^([ \t]*)sudo[ \t]+(?=\S)(?![-\\])/, "$1");
+      }
+    }
+    if(!body.startsWith("#")){
+      const hd=/(?:^|[^<])<<(-?)[ \t]*(['"]?)([A-Za-z_][\w.-]*)\2(?=[ \t;|&]|$)/g;let m;
+      while((m=hd.exec(original)))heredocs.push({end:m[3],stripTabs:m[1]==="-"});
+    }
+    const slashes=(original.match(/\\+$/)||[""])[0].length;
+    continued=slashes%2===1||/(?:\|\||&&|\|)[ \t]*$/.test(original);
+  }
+  return pieces.join("");
+}
+function blockPartNode(p,editable){
+  const type=blockType(p),collapsed=isBlockCollapsed(p),node=el("span",collapsed?"token block-collapsed":"block-embed");node.contentEditable="false";
+  if(editable){tokens.set(p.id,p);node.dataset.token=p.id}
+  const toolbar=el("span","block-toolbar"),lang=blockLanguage(p),label=type+(type==="SRC"||type==="CMD"?" / "+lang:"")+"　"+(p.text?p.text.split("\n").length:0)+"行";
+  toolbar.append(el("span","block-title",label));
+  const update=()=>{if(editable){node.replaceWith(blockPartNode(p,true));changed()}else{save();render()}};
+  toolbar.append(btn(collapsed?"表示":"非表示",()=>{p.collapsed=!isBlockCollapsed(p);update()},"block-action"));
+  if(type==="MD"&&!collapsed)toolbar.append(btn(p.mdPreview?"原文":"プレビュー",()=>{p.mdPreview=!p.mdPreview;update()},"block-action"));
+  toolbar.append(btn("コピー",()=>copyText(p.text),"block-action"),btn("編集",()=>openTerminal(p,editable),"block-action"));
+  if(type==="CMD"){const sudoChange=add=>{const next=transformSudo(p.text,add);if(next!==p.text){p.text=next;update()}};toolbar.append(btn("sudo削除",()=>sudoChange(false),"block-action"),btn("sudo付与",()=>sudoChange(true),"block-action"));}
+  if(editable)toolbar.append(btn("×",()=>{node.remove();changed()},"block-action"));
+  node.append(toolbar);
+  if(!collapsed)node.append(type==="MD"&&p.mdPreview?markdownView(p.text):codeView(p.text,lang,type));
+  return node;
+}
+
+function appendParts(parent,parts,editable=false,compact=false,registry=collectLinks(parts)){
+  if(!editable)parent._partNodes=[];
+  for(const p of parts||[]){const nodes=p.kind==="text"?textNodes(p.text,compact,registry,editable):[makeToken(p,editable)];parent.append(...nodes);if(!editable)parent._partNodes.push(nodes);}
+}
+function renderEditor(parts,compact=state.draftCompactLinks===true){editorCompact=compact;tokens=new Map();editor.replaceChildren();appendParts(editor,clone(parts),true,compact);savedRange=null;updateControls()}
+function getParts(){const out=[];function addText(s){if(!s)return;const last=out[out.length-1];if(last?.kind==="text")last.text+=s;else out.push(textPart(s))}
+function walk(n){if(n.nodeType===3){addText(n.nodeValue);return}if(n.nodeType!==1)return;if(n.dataset?.linkRaw!==undefined){addText(n.dataset.linkRaw);return}if(n.dataset?.token){const p=tokens.get(n.dataset.token);if(p)out.push(clone(p));return}if(n.tagName==="BR"){addText("\n");return}if(["DIV","P"].includes(n.tagName)&&out.length){const last=out[out.length-1];if(last.kind!=="text"||!last.text.endsWith("\n"))addText("\n")}for(const child of n.childNodes)walk(child)}
+for(const n of editor.childNodes)walk(n);return out;}
+function hasContent(parts){return parts.some(p=>p.kind!=="text"||p.text.trim())}
+function updateControls(){const parts=getParts(),disabled=!hasContent(parts);$("addOther").disabled=$("addMine").disabled=$("saveEdit").disabled=disabled;refreshEditorLinks(parts)}
+function changed(){if(editId){editParts=getParts()}else{state.draft=getParts();save()}updateControls()}
+function rememberSelection(){const sel=getSelection();if(sel.rangeCount&&editor.contains(sel.anchorNode)&&editor.contains(sel.focusNode))savedRange=sel.getRangeAt(0).cloneRange()}
+document.addEventListener("selectionchange",rememberSelection);
+function endRange(){const r=document.createRange();r.selectNodeContents(editor);r.collapse(false);return r}
+function rangeInEditor(r){return r&&editor.contains(r.startContainer)&&editor.contains(r.endContainer)}
+function useRange(r){if(!rangeInEditor(r))r=endRange();editor.focus();const sel=getSelection();sel.removeAllRanges();sel.addRange(r);return r}
+function insertNodes(nodes,at){let r=useRange(at||savedRange);r.deleteContents();for(const node of nodes){r.insertNode(node);r.setStartAfter(node);r.collapse(true)}const sel=getSelection();sel.removeAllRanges();sel.addRange(r);savedRange=r.cloneRange();changed()}
+function pointRange(x,y){let r;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(x,y);else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset);r.collapse(true)}}if(!rangeInEditor(r))return endRange();let node=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentElement;const chip=node.closest?.("[data-token]");if(chip){r=document.createRange();r.setStartAfter(chip);r.collapse(true)}return r}
+function addTerminal(at,type="LOG"){const p=newBlock(type);insertNodes([makeToken(p,true)],at);openTerminal(p,true)}
+const PALETTE="application/x-chat-palette";
+let paletteDrag="",attachRange=null;
+for(const [id,kind] of [["terminalTool","LOG"],["cmdTool","CMD"],["srcTool","SRC"],["mdTool","MD"],["tableTool","table"],["topicTool","topic"]]){
+  $(id).ondragstart=e=>{paletteDrag=kind;e.dataTransfer.setData(PALETTE,kind);e.dataTransfer.effectAllowed="copy";if(kind==="topic")document.body.classList.add("topic-drag")};
+  $(id).ondragend=()=>{paletteDrag="";document.body.classList.remove("topic-drag");document.querySelectorAll(".dropactive").forEach(n=>n.classList.remove("dropactive"))};
+}
+$("terminalTool").onclick=()=>addTerminal(null,"LOG");$("cmdTool").onclick=()=>addTerminal(null,"CMD");$("srcTool").onclick=()=>addTerminal(null,"SRC");$("mdTool").onclick=()=>addTerminal(null,"MD");
+$("tableTool").onclick=()=>openTable(null,true,savedRange);
+$("topicTool").onclick=()=>addTopic(state.items.length);
+function pasteFiles(dt){const files=Array.from(dt?.files||[]);if(files.length)return files;return Array.from(dt?.items||[]).filter(x=>x.kind==="file").map(x=>x.getAsFile()).filter(Boolean)}
+function dragKind(e){return e.dataTransfer.getData(PALETTE)||paletteDrag}
+function acceptsDrop(e){return ["LOG","CMD","SRC","MD","table","file"].includes(paletteDrag)||Array.from(e.dataTransfer.types||[]).includes("Files")}
+function dropAt(e,at){const kind=dragKind(e);if(["LOG","CMD","SRC","MD"].includes(kind))addTerminal(at,kind);else if(kind==="table")openTable(null,true,at);else if(kind==="file")openAttachment(at);else if(e.dataTransfer.files.length)addFiles(Array.from(e.dataTransfer.files),at);else if(kind!=="topic"){const text=e.dataTransfer.getData("text/plain");if(text)insertText(text,at)}}
+editor.addEventListener("beforeinput",e=>{if(e.inputType==="insertParagraph"||e.inputType==="insertLineBreak"){e.preventDefault();rememberSelection();insertNodes([document.createTextNode("\n")]);}});
+editor.addEventListener("input",changed);
+editor.addEventListener("paste",e=>{e.preventDefault();rememberSelection();const parts=clipboardParts(e.clipboardData);if(parts.some(p=>p.kind==="table"||p.kind==="terminal")){insertParts(parts,savedRange);return}const files=pasteFiles(e.clipboardData);if(files.length)addFiles(files,savedRange);else insertParts(parts,savedRange)});
+editor.addEventListener("dragover",e=>{if(paletteDrag==="topic")return;e.preventDefault();editor.classList.add("dragover");e.dataTransfer.dropEffect="copy"});editor.addEventListener("dragleave",()=>editor.classList.remove("dragover"));
+editor.addEventListener("drop",e=>{e.preventDefault();editor.classList.remove("dragover");dropAt(e,pointRange(e.clientX,e.clientY))});
+function openAttachment(at){attachRange=rangeInEditor(at)?at.cloneRange():endRange();$("attachmentDialog").showModal();$("clipboardZone").focus()}
+function receiveAttachment(files){if(!files.length)return;const at=attachRange;$("attachmentDialog").close();addFiles(files,at)}
+$("attachmentClose").onclick=()=>$("attachmentDialog").close();
+$("chooseFiles").onclick=()=>$("files").click();
+$("files").onchange=()=>{const files=Array.from($("files").files);$("files").value="";receiveAttachment(files)};
+$("attachmentDialog").addEventListener("paste",e=>{e.preventDefault();const files=pasteFiles(e.clipboardData);if(files.length)receiveAttachment(files);else alert("クリップボードに画像が見つかりません。")});
+$("clipboardZone").ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect="copy"};
+$("clipboardZone").ondrop=e=>{e.preventDefault();receiveAttachment(Array.from(e.dataTransfer.files))};
+$("readClipboard").onclick=async()=>{try{const items=await navigator.clipboard.read(),files=[];for(const item of items){const type=item.types.find(t=>t.startsWith("image/"));if(type){const blob=await item.getType(type);files.push(new File([blob],"clipboard-"+Date.now()+"."+type.split("/")[1].replace("jpeg","jpg"),{type}))}}if(files.length)receiveAttachment(files);else alert("画像が見つかりません。")}catch(e){$("clipboardZone").focus();alert("このブラウザでは直接取得できません。貼り付け（⌘V / Ctrl+V）を使ってください。")}};
+function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({kind:"file",id:uid(),name:file.name||"clipboard-image.png",mime:file.type||"application/octet-stream",data:r.result});r.onerror=()=>reject(r.error);r.readAsDataURL(file)})}
+async function addFiles(files,at){if(!files.length)return;try{const parts=await Promise.all(files.map(readFile));insertNodes(parts.map(p=>makeToken(p,true)),rangeInEditor(at)?at:endRange())}catch(e){alert("ファイルを読み込めませんでした。")}}
+function openTerminal(p,editable){
+  terminalTarget={p,editable};const type=blockType(p);
+  $("terminalTitle").textContent=type==="LOG"?"LOG — 端末ログ":type==="CMD"?"CMD — コマンド":type==="SRC"?"SRC — ソースコード":"MD — Markdown";
+  $("terminalText").value=p.text;$("blockLanguageRow").hidden=!["CMD","SRC"].includes(type);$("blockLanguage").value=blockLanguage(p);
+  $("terminalDialog").showModal();$("terminalText").focus();
+}
+function persistTerminal(){
+  if(!terminalTarget)return;const {p,editable}=terminalTarget;p.text=$("terminalText").value;
+  if(["CMD","SRC"].includes(blockType(p)))p.language=$("blockLanguage").value.trim()||defaultLanguage(blockType(p));
+  if(editable){const chip=Array.from(editor.querySelectorAll("[data-token]")).find(n=>n.dataset.token===p.id);if(chip)chip.replaceWith(makeToken(p,true));changed()}
+  else{save();render()}
+}
+$("terminalText").addEventListener("input",persistTerminal);$("blockLanguage").addEventListener("input",persistTerminal);
+$("terminalClose").onclick=()=>{$("terminalDialog").close()};
+$("terminalDialog").addEventListener("close",()=>{terminalTarget=null});
+async function copyText(text){try{await navigator.clipboard.writeText(text)}catch(e){const t=el("textarea");t.value=text;const parent=document.querySelector("dialog[open]")||document.body;parent.append(t);t.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}t.remove();if(!ok)alert("コピーできませんでした。")}}
+$("terminalCopy").onclick=()=>copyText($("terminalText").value);
+function dataBytes(p){const raw=atob(p.data.split(",")[1]||"");const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes}
+function dataBlob(p){return new Blob([dataBytes(p)],{type:p.mime})}
+function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function openFile(p){if(isImage(p)&&localImageData(p)){imageTarget=p;$("imagePreview").src=p.data;$("imageDialog").showModal();$("imageDialog").focus({preventScroll:true});return}if(p.mime==="application/pdf"||/\.pdf$/i.test(p.name)){const url=URL.createObjectURL(new Blob([dataBlob(p)],{type:"application/pdf"}));const win=window.open(url,"_blank");if(!win)downloadBlob(dataBlob(p),p.name);setTimeout(()=>URL.revokeObjectURL(url),120000);return}downloadBlob(dataBlob(p),p.name)}
+$("imageClose").onclick=()=>$("imageDialog").close();
+// Common modal convention: lower-right close button, also dismiss on the backdrop
+// when doing so cannot discard uncommitted table edits.
+for(const id of ["imageDialog","terminalDialog","attachmentDialog","chatSearchDialog"]){
+  const d=$(id);d.addEventListener("click",e=>{
+    const r=d.getBoundingClientRect();
+    if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close();
+  });
+}$("imageDownload").onclick=()=>{if(imageTarget)downloadBlob(dataBlob(imageTarget),imageTarget.name)};
+function add(role){const parts=getParts();if(!hasContent(parts)||editId)return;state.items.push({type:"message",id:uid(),role,time:new Date().toISOString(),parts,compactLinks:editorCompact});state.draft=[];state.draftCompactLinks=false;renderEditor([]);save();render(true);editor.focus()}
+$("addOther").onclick=()=>add("other");$("addMine").onclick=()=>add("mine");
+function startEdit(item){if(editId&&!confirm("現在の編集を破棄しますか？"))return false;if(!editId)savedDraft=clone(state.draft);editId=item.id;editParts=clone(item.parts);$("editTime").value=dateLocal(item.time);$("editing").hidden=$("datefield").hidden=$("editControls").hidden=false;$("addControls").hidden=true;renderEditor(editParts,item.compactLinks===true);editor.focus();return true}
+function finishEdit(){editId=null;state.draft=savedDraft;savedDraft=[];editParts=[];$("editing").hidden=$("datefield").hidden=$("editControls").hidden=true;$("addControls").hidden=false;renderEditor(state.draft)}
+$("saveEdit").onclick=()=>{const item=state.items.find(x=>x.id===editId),parts=getParts(),d=new Date($("editTime").value);if(!item||!hasContent(parts))return;if(!Number.isFinite(d.getTime()))return alert("日時を入力してください。");item.parts=parts;item.compactLinks=editorCompact;item.time=d.toISOString();finishEdit();save();render();editor.focus()};
+$("cancelEdit").onclick=()=>{finishEdit();save()};
+function removeItem(item){if(!confirm(item.type==="topic"?"この区切りを削除しますか？":"このコメントを削除しますか？"))return;if(editId===item.id)finishEdit();state.items=state.items.filter(x=>x.id!==item.id);save();render()}
+function addTopic(index){const title=prompt("話題の区切りタイトル");if(title&&title.trim()){state.items.splice(index,0,{type:"topic",id:uid(),title:title.trim()});save();render()}}
+function gap(index){const g=el("div","gap");g.textContent="ここに区切りを追加";g.ondragover=e=>{if(paletteDrag!=="topic")return;e.preventDefault();g.classList.add("dropactive");e.dataTransfer.dropEffect="copy"};g.ondragleave=()=>g.classList.remove("dropactive");g.ondrop=e=>{if(dragKind(e)!=="topic")return;e.preventDefault();g.classList.remove("dropactive");document.body.classList.remove("topic-drag");addTopic(index)};return g}
+function bubblePosition(bubble,x,y){
+  let r;if(document.caretRangeFromPoint)r=document.caretRangeFromPoint(x,y);else if(document.caretPositionFromPoint){const p=document.caretPositionFromPoint(x,y);if(p){r=document.createRange();r.setStart(p.offsetNode,p.offset)}}
+  if(!r||!bubble.contains(r.startContainer))return {index:bubble.childNodes.length};
+  if(r.startContainer===bubble)return {index:r.startOffset};
+  let n=r.startContainer;while(n.parentNode!==bubble)n=n.parentNode;
+  const index=Array.from(bubble.childNodes).indexOf(n);
+  return n.nodeType===3?{index,offset:r.startOffset}:{index:index+1};
+}
+function editorPosition(pos){const r=document.createRange(),node=editor.childNodes[pos.index];if(node&&node.nodeType===3&&pos.offset!==undefined)r.setStart(node,Math.min(pos.offset,node.length));else r.setStart(editor,Math.min(pos.index,editor.childNodes.length));r.collapse(true);return r}
+function enableBubbleDrop(bubble,item){
+  bubble.ondragover=e=>{if(!acceptsDrop(e))return;e.preventDefault();bubble.classList.add("dropactive");e.dataTransfer.dropEffect="copy"};
+  bubble.ondragleave=()=>bubble.classList.remove("dropactive");
+  bubble.ondrop=e=>{if(!acceptsDrop(e)&&!e.dataTransfer.files.length)return;e.preventDefault();bubble.classList.remove("dropactive");const pos=bubblePosition(bubble,e.clientX,e.clientY);if(startEdit(item))dropAt(e,editorPosition(pos))};
+}
+function topicSections(items=state.items){
+  const sections=new Map(),byMessage=new Map();let start=0;
+  for(let i=0;i<items.length;i++)if(items[i].type==="topic"){
+    const topic=items[i],messages=items.slice(start,i).filter(x=>x.type==="message");
+    const times=messages.map(x=>Date.parse(x.time)).filter(Number.isFinite);
+    const info={topic,start,end:i,messages,count:messages.length,first:times.length?new Date(times.reduce((a,b)=>Math.min(a,b),Infinity)).toISOString():null,last:times.length?new Date(times.reduce((a,b)=>Math.max(a,b),-Infinity)).toISOString():null};
+    sections.set(topic.id,info);for(const m of messages)byMessage.set(m.id,info);start=i+1;
+  }return {sections,byMessage};
+}
+function sectionSummary(info){
+  if(!info.count)return "0件";if(!info.first||!info.last)return info.count+"件";
+  return fmt(info.first)+" ～ "+fmt(info.last)+"　"+info.count+"件";
+}
+function toggleSection(topic){
+  topic.collapsed=!topic.collapsed;save();render();
+  $("topic-"+topic.id)?.scrollIntoView({block:"nearest"});
+}
+function topicRow(item,info){
+  const row=el("div","topic"+(item.collapsed?" folded":""));row.id="topic-"+item.id;
+  const main=el("div","topic-main"),label=el("div","topic-label");
+  label.append(el("span","topic-title",item.title));
+  if(item.collapsed&&info.count)label.append(el("span","topic-summary",sectionSummary(info)));
+  const toggle=btn(item.collapsed?"＋ 展開":"− 折りたたむ",()=>toggleSection(item),"topic-toggle");toggle.disabled=!info.count;
+  toggle.setAttribute("aria-expanded",String(!item.collapsed));main.append(label,toggle);
+  const actions=el("div","topic-actions");actions.append(btn("編集",()=>{const v=prompt("区切りタイトル",item.title);if(v&&v.trim()){item.title=v.trim();save();render()}}),btn("削除",()=>removeItem(item)));
+  row.append(main,actions);if(item.collapsed){const list=foldedFileList(info);if(list)row.append(list)}return row;
+}
+function sectionFiles(info){
+  const rows=[];
+  for(const item of info.messages)for(const p of item.parts)
+    if(p.kind==="file"&&!/^image\//i.test(p.mime||"")&&!/\.(png|jpe?g|gif|webp|bmp|avif|ico|svg|heic|heif|tiff?)$/i.test(p.name||""))
+      rows.push({item,p});
+  return rows.sort((a,b)=>Date.parse(a.item.time)-Date.parse(b.item.time));
+}
+function foldedFileList(info){
+  const entries=sectionFiles(info);if(!entries.length)return null;
+  const box=el("div","folded-attachments"),files=el("div","folded-files");
+  box.append(el("span","folded-attachments-title","添付ファイル一覧"),files);
+  for(const {item,p} of entries){
+    const row=el("div","folded-file-row"),file=btn("📎 "+p.name,()=>openFile(p),"folded-file-link");
+    file.title="ファイルを開く: "+p.name;
+    const date=btn(fmt(item.time),()=>jumpToMessage(item),"folded-file-date");date.title=roleName(item.role)+" の発言へ移動";
+    row.append(file,date);files.append(row);
+  }
+  return box;
+}
+function revealMessage(item){
+  const info=topicSections().byMessage.get(item.id);
+  if(info?.topic.collapsed){info.topic.collapsed=false;save()}
+  render();return $("message-"+item.id);
+}
+function jumpToMessage(item){
+  const message=revealMessage(item);if(message){message.scrollIntoView({block:"center",behavior:"smooth"});message.classList.add("message-highlight");setTimeout(()=>message.classList.remove("message-highlight"),2200)}
+}
+function findMatches(text,query){
+  const hay=String(text).toLowerCase(),needle=String(query).toLowerCase(),out=[];if(!needle)return out;
+  let i=0;while((i=hay.indexOf(needle,i))!==-1){out.push(i);i+=Math.max(1,needle.length)}return out;
+}
+function searchText(part){
+  if(part.kind==="text")return {text:part.text,label:"本文"};
+  if(part.kind==="terminal")return {text:part.text,label:blockType(part)};
+  if(part.kind==="table")return {text:tableTsv(part.rows),label:"表"};
+  if(part.kind==="file")return {text:part.name,label:"添付ファイル名"};
+  return {text:"",label:""};
+}
+function searchEntries(query){
+  const hits=[];if(!query.trim())return hits;
+  const {byMessage}=topicSections();
+  for(const item of state.items)if(item.type==="message")item.parts.forEach((part,partIndex)=>{
+    const {text,label}=searchText(part);
+    findMatches(text,query).forEach((index,ordinal)=>hits.push({item,partIndex,index,ordinal,query,text,label,topic:byMessage.get(item.id)?.topic.title||""}));
+  });
+  return hits;
+}
+function snippetNode(hit){
+  const start=Math.max(0,hit.index-65),end=Math.min(hit.text.length,hit.index+hit.query.length+75),s=el("span","search-snippet");
+  const clean=t=>t.replace(/\s+/g," ");
+  s.append(document.createTextNode((start?"…":"")+clean(hit.text.slice(start,hit.index))),el("mark","search-match",clean(hit.text.slice(hit.index,hit.index+hit.query.length))),document.createTextNode(clean(hit.text.slice(hit.index+hit.query.length,end))+(end<hit.text.length?"…":"")));
+  return s;
+}
+function showSearch(){
+  const q=$("chatSearch").value.trim();if(!q){$("chatSearch").focus();return}
+  const hits=searchEntries(q),list=$("chatSearchResults");list.replaceChildren();
+  const messageCount=new Set(hits.map(h=>h.item.id)).size;
+  $("chatSearchTitle").textContent="「"+q+"」の検索結果";
+  $("chatSearchSummary").textContent=hits.length+"箇所 / "+messageCount+"件のチャット";
+  if(!hits.length)list.append(el("div","attachment-empty","一致する文字はありません。"));
+  for(const h of hits){
+    const row=btn("",()=>jumpToSearch(h),"search-result");
+    row.append(el("span","search-result-meta",roleName(h.item.role)+"　"+fmt(h.item.time)+"　｜ "+h.label+(h.topic?"　｜ "+h.topic:"")),snippetNode(h));list.append(row);
+  }
+  $("chatSearchDialog").showModal();$("chatSearchDialog").focus({preventScroll:true});
+}
+function highlightSearchNode(message,hit){
+  const bubble=message.querySelector(".bubble"),nodes=bubble?._partNodes?.[hit.partIndex]||[];
+  let target=nodes[0]||bubble,remaining=hit.ordinal,highlighted=false;
+  for(const n of nodes){
+    const raw=n.nodeType===3?n.nodeValue:n.dataset?.linkRaw||n.textContent||"",matches=findMatches(raw,hit.query);
+    if(remaining>=matches.length){remaining-=matches.length;continue}
+    target=n;
+    if(n.nodeType===3){
+      try{const range=document.createRange(),start=matches[remaining],mark=el("mark","search-hit");
+        range.setStart(n,start);range.setEnd(n,start+hit.query.length);range.surroundContents(mark);target=mark;highlighted=true;
+        setTimeout(()=>{if(mark.isConnected){mark.replaceWith(...mark.childNodes)}},3500);
+      }catch(e){target=n.parentElement||bubble}
+    }else{
+      n.classList.add("search-node-highlight");highlighted=true;setTimeout(()=>n.classList.remove("search-node-highlight"),3500);
+    }break;
+  }
+  if(target?.nodeType===3)target=target.parentElement;
+  if(!highlighted&&target&&target!==bubble){target.classList.add("search-node-highlight");setTimeout(()=>target.classList.remove("search-node-highlight"),3500)}
+  (target||message).scrollIntoView({block:"center",behavior:"smooth"});
+}
+function jumpToSearch(hit){
+  $("chatSearchDialog").close();const message=revealMessage(hit.item);
+  if(!message)return;message.classList.add("message-highlight");setTimeout(()=>message.classList.remove("message-highlight"),3500);
+  highlightSearchNode(message,hit);
+}
+$("chatSearchForm").addEventListener("submit",e=>{e.preventDefault();showSearch()});
+$("chatSearchClose").onclick=()=>$("chatSearchDialog").close();
+
+function messageRow(item){
+  const m=el("article","message "+item.role),meta=el("div","meta"),bubble=el("div","bubble"),actions=el("div","actions");m.id="message-"+item.id;
+  meta.append(el("span","who",roleName(item.role)),el("time","",fmt(item.time)));
+  bubble.dataset.messageId=item.id;const registry=collectLinks(item.parts);
+  appendParts(bubble,item.parts,false,item.compactLinks===true,registry);enableBubbleDrop(bubble,item);
+  actions.append(btn("コピー",()=>copyText(plainParts(item.parts))),btn("編集",()=>startEdit(item)),btn("削除",()=>removeItem(item)));
+  m.append(meta,bubble);if(item.compactLinks&&registry.size)m.append(linkList(registry));m.append(actions);return m;
+}
+function render(end=false){
+  const old=historyEl.scrollTop;historyEl.replaceChildren();
+  if(!state.items.length)historyEl.append(el("div","empty","まだコメントがありません。\n質問・回答を貼り付けて追加してください。"));
+  const {sections,byMessage}=topicSections();
+  historyEl.append(gap(0));
+  state.items.forEach((item,i)=>{
+    if(item.type==="topic"){historyEl.append(topicRow(item,sections.get(item.id)));historyEl.append(gap(i+1));return}
+    if(byMessage.get(item.id)?.topic.collapsed)return;
+    historyEl.append(messageRow(item),gap(i+1));
+  });
+  historyEl.scrollTop=end?historyEl.scrollHeight:old;updateControls();
+}
+
+for(const field of ["title","partner","me"]){$(field).addEventListener("input",()=>{state[field]=$(field).value;document.title=state.title||"チャット履歴ツール";save();if(field!=="title")render()})}
+$("clear").onclick=()=>{if(!confirm("このチャットの履歴・添付ファイル・入力途中の文章をすべて削除します。よろしいですか？"))return;editId=null;savedDraft=[];finishEdit();state.items=[];state.draft=[];state.draftCompactLinks=false;renderEditor([]);save();render(true)};
+function safeName(s){return (s||"チャット履歴").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").trim()||"チャット履歴"}
+function plainParts(parts){return parts.map(p=>p.kind==="text"?p.text:p.kind==="terminal"?"\n["+blockType(p)+"]\n"+p.text+"\n":p.kind==="table"?"\n[表]\n"+tableCsv(p.rows)+"\n":p.kind==="file"?"[添付: "+p.name+"]":"").join("")}
+function makeCsv(){const rows=[["種類","日時","発言者","コメント・区切り","役割"],...state.items.map(x=>x.type==="topic"?["区切り","","",x.title,""]:["コメント",fmt(x.time),roleName(x.role),plainParts(x.parts),x.role])];return "\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n")+"\r\n"}
+function exportHistoryName(ext,date=new Date()){return safeName(state.title)+"_チャット履歴_"+stamp(date)+"."+ext}
+function stamp(date,seconds=false){
+  const d=date instanceof Date?date:new Date(date),p=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+"_"+p(d.getHours())+p(d.getMinutes())+(seconds?p(d.getSeconds()):"");
+}
+function fileMap(){
+  const map=new Map(),used=new Set();
+  for(const x of state.items)if(x.type==="message"){
+    const images=x.parts.filter(isImage),width=Math.max(2,String(images.length).length);let imageIndex=0;
+    for(const p of x.parts)if(p.kind==="file"){
+      if(isImage(p))imageIndex++;
+      if(map.has(p.id))continue;
+      let name=safeName(p.name).replace(/^\.+$/,"file");
+      if(isImage(p))name=safeName(roleName(x.role))+"_"+stamp(x.time,true)+"_"+String(imageIndex).padStart(width,"0")+"of"+String(images.length).padStart(width,"0")+"_"+name;
+      let candidate=name,i=1;while(used.has(candidate.toLowerCase()))candidate=(++i)+"_"+name;
+      used.add(candidate.toLowerCase());map.set(p.id,{p,path:"attachments/"+candidate,time:x.time});
+    }
+  }return map;
+}
+function fenced(text,language="text"){const max=Math.max(2,...(text.match(/`+/g)||[]).map(s=>s.length));const fence="`".repeat(max+1);return "\n\n"+fence+language.replace(/[^a-zA-Z0-9_+.#-]/g,"")+"\n"+text+(text.endsWith("\n")?"":"\n")+fence+"\n\n"}
+function mdEscape(s){return String(s).replace(/[\\\[\]_*<>]/g,"\\$&")}
+function mdParts(parts,map,linked){return parts.map(p=>{if(p.kind==="text")return p.text;if(p.kind==="terminal")return fenced(p.text,blockType(p)==="LOG"?"text":blockLanguage(p));if(p.kind==="table")return "\n\n"+tableMd(p.rows)+"\n\n";if(p.kind==="file"){const name=mdEscape(p.name);return linked?(isImage(p)?"!":"")+"["+name+"]("+map.get(p.id).path.split("/").map(encodeURIComponent).join("/")+")":"[添付: "+name+"]"}return ""}).join("")}
+function makeMd(linked=false,map=fileMap()){let s="# "+(state.title||"チャット履歴")+"\n\n";for(const item of state.items){if(item.type==="topic")s+="\n---\n\n## "+item.title+"\n\n";else s+="### "+roleName(item.role)+" — "+fmt(item.time)+"\n<!-- chat-role:"+item.role+" -->\n\n"+mdParts(item.parts,map,linked)+"\n\n"}if(!linked&&map.size)s+="\n※ 添付ファイル本体は「添付付きZIP」またはHTML保存で取得できます。\n";return s}
+function htmlSnapshot(){const doc=document.documentElement.cloneNode(true);const q=id=>doc.querySelector("#"+id);q("history").replaceChildren();q("editor").replaceChildren();q("editorLinks").replaceChildren();q("chatSearchResults").replaceChildren();doc.querySelector("body").classList.remove("topic-drag");for(const dialog of doc.querySelectorAll("dialog"))dialog.removeAttribute("open");q("imagePreview").removeAttribute("src");q("snapshot").textContent=JSON.stringify(state).replace(/</g,"\\u003c");return "<!doctype html>\n"+doc.outerHTML}
+$("saveHtml").onclick=()=>{if(editId&&!confirm("編集中の変更はHTMLに含まれません。保存しますか？"))return;downloadBlob(new Blob([htmlSnapshot()],{type:"text/html;charset=utf-8"}),exportHistoryName("html"))};
+// Store-only ZIP, UTF-8 filenames, CRC-32, no external libraries.
+const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let n=0;n<8;n++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function zipDateTime(value){
+  let d=value?new Date(value):new Date();if(!Number.isFinite(d.getTime()))d=new Date();
+  if(d.getFullYear()<1980)d=new Date(1980,0,1);else if(d.getFullYear()>2107)d=new Date(2107,11,31,23,59,58);
+  return {date:((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate(),time:(d.getHours()<<11)|(d.getMinutes()<<5)|Math.floor(d.getSeconds()/2)};
+}
+function zipBytes(entries){const utf=new TextEncoder(),chunks=[],central=[];let offset=0,centralSize=0;function header(n){const a=new Uint8Array(n);return {a,v:new DataView(a.buffer)}}function u16(v,i,n){v.setUint16(i,n,true)}function u32(v,i,n){v.setUint32(i,n,true)}for(const entry of entries){const name=utf.encode(entry.name),data=entry.data,crc=crc32(data),dt=zipDateTime(entry.time);if(name.length>65535||data.length>0xffffffff||offset>0xffffffff)throw Error("ZIP too large");const l=header(30),v=l.v;u32(v,0,0x04034b50);u16(v,4,20);u16(v,6,0x800);u16(v,10,dt.time);u16(v,12,dt.date);u32(v,14,crc);u32(v,18,data.length);u32(v,22,data.length);u16(v,26,name.length);chunks.push(l.a,name,data);const c=header(46),w=c.v;u32(w,0,0x02014b50);u16(w,4,20);u16(w,6,20);u16(w,8,0x800);u16(w,12,dt.time);u16(w,14,dt.date);u32(w,16,crc);u32(w,20,data.length);u32(w,24,data.length);u16(w,28,name.length);u32(w,42,offset);central.push(c.a,name);centralSize+=46+name.length;offset+=30+name.length+data.length}if(entries.length>65535||offset>0xffffffff||centralSize>0xffffffff)throw Error("ZIP too large");const e=header(22),v=e.v;u32(v,0,0x06054b50);u16(v,8,entries.length);u16(v,10,entries.length);u32(v,12,centralSize);u32(v,16,offset);return new Blob([...chunks,...central,e.a],{type:"application/zip"})}
+$("zip").onclick=()=>{try{const now=new Date(),map=fileMap(),enc=new TextEncoder(),entries=[{name:"chat.md",data:enc.encode(makeMd(true,map)),time:now},{name:"chat.csv",data:enc.encode(makeCsv()),time:now},{name:"chat.json",data:enc.encode(JSON.stringify(zipState(map))),time:now}];for(const {p,path,time} of map.values())entries.push({name:path,data:dataBytes(p),time});downloadBlob(zipBytes(entries),exportHistoryName("zip",now))}catch(e){alert("ZIPを書き出せませんでした。HTML保存で退避してください。")}};
+function parseCSV(input){
+  const s=input.replace(/^\uFEFF/,""),rows=[];let row=[],field="",quoted=false;
+  for(let i=0;i<s.length;i++){const c=s[i];if(quoted){if(c==='"'){if(s[i+1]==='"'){field+='"';i++}else quoted=false}else field+=c}
+    else if(c==='"'&&!field)quoted=true;else if(c===","){row.push(field);field=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&s[i+1]==="\n")i++;row.push(field);rows.push(row);row=[];field=""}else field+=c;}
+  if(quoted)throw Error("CSVの引用符が閉じていません。");
+  if(row.length||field){row.push(field);rows.push(row)}return rows;
+}
+function importedDate(s){const d=new Date(String(s).replace(" ","T"));return Number.isFinite(d.getTime())?d.toISOString():new Date().toISOString()}
+function fromName(file){const out=blank();out.title=file.replace(/\.[^.]+$/,"");out.me=state.me;out.partner=state.partner;return out}
+function identifyRole(name,hint,out){if(hint==="mine"||hint==="other"){out[hint==="mine"?"me":"partner"]=name||out[hint==="mine"?"me":"partner"];return hint}
+  if(name==="自分"||name===out.me||name==="私"){out.me=name;return "mine"}if(name)out.partner=name;return "other";
+}
+function importCsv(text,name){
+  const rows=parseCSV(text),header=rows.shift()||[],iKind=header.indexOf("種類"),iTime=header.indexOf("日時"),iWho=header.indexOf("発言者"),iText=header.findIndex(x=>x==="コメント"||x==="コメント・区切り"),iRole=header.indexOf("役割");
+  if(iTime<0||iWho<0||iText<0)throw Error("チャット履歴ツールのCSV形式ではありません。");
+  const out=fromName(name);for(const row of rows){if(row.every(v=>!v))continue;if(iKind>=0&&row[iKind]==="区切り"){out.items.push({type:"topic",id:uid(),title:row[iText]||""});continue}
+    out.items.push({type:"message",id:uid(),role:identifyRole(row[iWho],row[iRole],out),time:importedDate(row[iTime]),parts:[textPart(row[iText]||"")]});
+  }return out;
+}
+function inferMime(name){const ext=name.split(".").pop().toLowerCase();return ({png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",svg:"image/svg+xml",pdf:"application/pdf",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation"})[ext]||"application/octet-stream"}
+function base64Bytes(bytes){let s="";for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)}
+function fileFromZip(path,bytes,name,mime){return {kind:"file",id:uid(),name:name||path.split("/").pop(),mime:mime||inferMime(path),data:"data:"+(mime||inferMime(path))+";base64,"+base64Bytes(bytes)}}
+function parseMdParts(body,assets){
+  const parts=[];const pattern=/^ {0,3}(`{3,}|~{3,})[^\n]*\n([\s\S]*?)^ {0,3}\1[ \t]*(?:\n|$)|!?\[([^\]\n]+)\]\((attachments\/[^)]+)\)/gm;
+  let cursor=0,m;while((m=pattern.exec(body))){if(m.index>cursor)parts.push(textPart(body.slice(cursor,m.index)));if(m[1])parts.push({kind:"terminal",id:uid(),text:m[2].replace(/\n$/,"")});else{let path;try{path=m[4].split("/").map(decodeURIComponent).join("/")}catch(e){path=m[4]}const data=assets?.get(path);parts.push(data?fileFromZip(path,data,m[3]):textPart("[添付: "+m[3]+"]"))}cursor=pattern.lastIndex}
+  if(cursor<body.length)parts.push(textPart(body.slice(cursor)));return parts.length?parts:[textPart("")];
+}
+function importMd(text,name,assets){
+  const out=fromName(name),lines=text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split("\n");let current=null,body=[],fence=null;
+  function flush(){if(!current)return;while(body[0]==="")body.shift();while(body[body.length-1]==="")body.pop();if(body[body.length-1]==="---"){body.pop();while(body[body.length-1]==="")body.pop()}const content=body.join("\n").replace(/\n?※ 添付ファイル本体は[^\n]*$/,"");current.parts=parseMdParts(content,assets);out.items.push(current);current=null;body=[]}
+  for(let i=0;i<lines.length;i++){const line=lines[i],f=line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if(fence){body.push(line);if(f&&f[1][0]===fence[0]&&f[1].length>=fence.length&&!f[2].trim())fence=null;continue}
+    if(current&&f){fence=f[1];body.push(line);continue}
+    if(!current&&/^# /.test(line)){out.title=line.slice(2);continue}
+    const h=line.match(/^### (.+) — (\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d)$/);
+    if(h){flush();let hint="";const mark=lines[i+1]?.match(/^<!-- chat-role:(mine|other) -->$/);if(mark){hint=mark[1];i++}current={type:"message",id:uid(),role:identifyRole(h[1],hint,out),time:importedDate(h[2])};continue}
+    if(/^## /.test(line)&&(!current||lines[i-2]==="---"||lines[i-1]==="---")){flush();out.items.push({type:"topic",id:uid(),title:line.slice(3)});continue}
+    if(current)body.push(line);
+  }flush();if(!out.items.length&&text.trim())throw Error("チャット履歴ツールのMarkdown形式ではありません。");return out;
+}
+function readZip(bytes){
+  const result=new Map(),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),dec=new TextDecoder();let p=0;
+  while(p+30<=bytes.length&&v.getUint32(p,true)===0x04034b50){
+    const flags=v.getUint16(p+6,true),method=v.getUint16(p+8,true),crc=v.getUint32(p+14,true),len=v.getUint32(p+18,true),n=v.getUint16(p+26,true),x=v.getUint16(p+28,true),start=p+30+n+x;
+    if(method!==0||(flags&8)||start+len>bytes.length)throw Error("このツールから書き出したZIPを選択してください。");
+    const name=dec.decode(bytes.subarray(p+30,p+30+n)),data=bytes.slice(start,start+len);if(crc32(data)!==crc)throw Error("ZIPのデータが破損しています。");result.set(name,data);p=start+len;
+  }if(!result.size)throw Error("ZIPの中に履歴がありません。");return result;
+}
+function zipState(map){const out=clone(state);out.draft=[];out.draftCompactLinks=false;for(const item of out.items)if(item.type==="message")for(const part of item.parts)if(part.kind==="file"){part.path=map.get(part.id).path;delete part.data}return out}
+function importZip(bytes,name){const map=readZip(bytes),decode=v=>new TextDecoder().decode(v);if(map.has("chat.json")){
+  const out=JSON.parse(decode(map.get("chat.json")));if(!valid(out))throw Error("ZIPの履歴形式が不正です。");for(const item of out.items)if(item.type==="message")for(const p of item.parts)if(p.kind==="file"){const data=map.get(p.path);if(!data)throw Error("添付ファイルが欠落しています。");p.data=fileFromZip(p.path,data,p.name,p.mime).data;delete p.path}return out;
+  }if(map.has("chat.md"))return importMd(decode(map.get("chat.md")),name,map);if(map.has("chat.csv"))return importCsv(decode(map.get("chat.csv")),name);throw Error("ZIPに履歴ファイルがありません。")}
+function validateImport(s){if(!valid(s)||typeof s.title!=="string"||typeof s.me!=="string"||typeof s.partner!=="string")throw Error("履歴データ形式が不正です。");
+  for(const item of s.items){if(!item||!["topic","message"].includes(item.type)||typeof item.id!=="string")throw Error("履歴項目が不正です。");
+    if(item.type==="topic"){if(typeof item.title!=="string")throw Error("区切りが不正です。");continue}
+    if(!["mine","other"].includes(item.role)||!Number.isFinite(Date.parse(item.time))||!Array.isArray(item.parts))throw Error("コメント形式が不正です。");
+    for(const p of item.parts){
+      if(!p||!["text","terminal","file","table"].includes(p.kind))throw Error("コメントの内容が不正です。");
+      if(p.kind==="table"){if(!Array.isArray(p.rows)||!p.rows.length||p.rows.some(r=>!Array.isArray(r)||!r.length||r.some(v=>typeof v!=="string")))throw Error("表データが不正です。");p.rows=rectangular(p.rows)}
+      else if(p.kind==="file"?typeof p.name!=="string"||typeof p.mime!=="string"||typeof p.data!=="string"||!p.data.startsWith("data:"):typeof p.text!=="string")throw Error("コメントの内容が不正です。");
+    }
+  }return s;
+}
+function readHtmlSnapshot(text){
+  const match=text.match(/<script\b(?=[^>]*\bid\s*=\s*["']snapshot["'])(?=[^>]*\btype\s*=\s*["']application\/json["'])[^>]*>([\s\S]*?)<\/script\s*>/i);
+  if(!match)throw Error("履歴を内蔵したHTMLを選択してください。");
+  return JSON.parse(match[1]);
+}
+async function loadImport(file){const ext=file.name.split(".").pop().toLowerCase();let out;if(ext==="zip")out=importZip(new Uint8Array(await file.arrayBuffer()),file.name);else{const text=await file.text();if(ext==="html"||ext==="htm"){out=readHtmlSnapshot(text)}else if(ext==="csv")out=importCsv(text,file.name);else if(ext==="md"||ext==="markdown")out=importMd(text,file.name);else throw Error("対応形式ではありません。")}return validateImport(out);}
+let importingHistory=false;
+async function importHistory(file,attachmentFallback){
+  if(importingHistory)return;importingHistory=true;
+  try{
+    let next;try{next=await loadImport(file)}catch(e){
+      if(attachmentFallback&&confirm("履歴として読み込めませんでした: "+e.message+"\n通常の添付ファイルとして追加しますか？")){await attachmentFallback();return}
+      alert("読み込みに失敗しました: "+e.message);return;
+    }
+    if(!confirm("「"+next.title+"」を読み込みます。現在の履歴・入力途中の文章・設定は置き換わります。よろしいですか？"))return;
+    if(editId)finishEdit();state=next;state.updatedAt=Date.now();
+    $("title").value=state.title;$("partner").value=state.partner;$("me").value=state.me;document.title=state.title;
+    renderEditor(state.draft);save();render(true);
+  }catch(e){alert("読み込みに失敗しました: "+e.message)}finally{importingHistory=false}
+}
+// File drops on the page are valid even outside the composer.
+document.addEventListener("dragover",e=>{
+  if($("attachmentDialog").open||!Array.from(e.dataTransfer?.types||[]).includes("Files"))return;
+  e.preventDefault();e.dataTransfer.dropEffect="copy";
+},true);
+document.addEventListener("drop",e=>{
+  if($("attachmentDialog").open)return;
+  const files=Array.from(e.dataTransfer?.files||[]);if(!files.length)return;
+  const target=e.target,insideEditor=editor.contains(target),bubble=target.closest?.(".bubble");
+  if(files.length!==1){if(!insideEditor&&!bubble)e.preventDefault();return}
+  const file=files[0],zip=/\.zip$/i.test(file.name),historyFile=/\.(zip|html?|csv|md|markdown)$/i.test(file.name);
+  // A ZIP is first treated as a possible exported chat, even if dropped on the input field.
+  // Other supported export formats are imported outside message/attachment drop zones.
+  if(!historyFile||(!zip&&(insideEditor||bubble))){if(!insideEditor&&!bubble)e.preventDefault();return}
+  e.preventDefault();e.stopImmediatePropagation();editor.classList.remove("dragover");bubble?.classList.remove("dropactive");
+  let fallback;
+  if(insideEditor){const at=pointRange(e.clientX,e.clientY);fallback=()=>addFiles([file],at)}
+  else if(bubble){const item=state.items.find(x=>x.id===bubble.dataset.messageId),pos=bubblePosition(bubble,e.clientX,e.clientY);
+    if(item)fallback=()=>{if(startEdit(item))return addFiles([file],editorPosition(pos))};
+  }
+  importHistory(file,fallback);
+},true);
+
+init().catch(e=>status("読み込みエラー: "+e.message,true));
+</script>
+</body>
+</html>
