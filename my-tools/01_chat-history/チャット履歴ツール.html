@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/WX981zSLO5y30A0SRFmrVHreHsl/7QlAjKBrCSxyQQ='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ylNjionLyBQbUZLdoYILcBSvte/YZjR0gTjWLbL67qQ='; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; media-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
 <meta http-equiv="x-dns-prefetch-control" content="off">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect x=%272%27 y=%272%27 width=%2728%27 height=%2728%27 rx=%275%27 fill=%27%234f8427%27/%3E%3Cpath d=%27M7 9h18v12H14l-5 5v-5H7z%27 fill=%27white%27/%3E%3C/svg%3E"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>チャット履歴ツール</title>
@@ -304,11 +304,12 @@ function refreshEditorLinks(parts){
   if(editorCompact)for(const n of editor.querySelectorAll("[data-link-raw]")){const entry=registry.get(n.dataset.linkHref);if(entry)n.textContent=linkCaption({label:n.dataset.linkLabel},entry.number)}
   $("convertLinks").disabled=!registry.size;$("restoreLinks").disabled=!editorCompact;
 }
-function insertText(text,at){
-  const parts=parseFencedBlocks(text),compact=editorCompact,reg=collectLinks([...getParts(),...parts]),nodes=[];
+function insertParts(parts,at){
+  const compact=editorCompact,reg=collectLinks([...getParts(),...parts]),nodes=[];
   for(const p of parts){if(p.kind==="text")nodes.push(...textNodes(p.text,compact,reg,true));else nodes.push(makeToken(p,true))}
   if(nodes.length)insertNodes(nodes,at);
 }
+function insertText(text,at){insertParts(pasteTextParts(text),at)}
 function toggleLinks(compact){
   const parts=getParts();if(!hasContent(parts))return;
   editorCompact=compact;if(!editId)state.draftCompactLinks=compact;
@@ -359,15 +360,7 @@ function cellText(cell){
 function htmlTable(html){
   if(!html||!/<table\b/i.test(html))return null;
   const template=document.createElement("template");template.innerHTML=html;const t=template.content.querySelector("table");if(!t)return null;
-  const grid=[];for(const [ri,row] of Array.from(t.rows).entries()){
-    grid[ri]||=[];let ci=0;
-    for(const cell of row.cells){
-      while(grid[ri][ci]!==undefined)ci++;
-      const cs=Math.min(100,Math.max(1,cell.colSpan||1)),rs=Math.min(100,Math.max(1,cell.rowSpan||1));grid[ri][ci]=cellText(cell);
-      for(let y=0;y<rs;y++){grid[ri+y]||=[];for(let x=0;x<cs;x++)if(x||y)grid[ri+y][ci+x]=""}ci+=cs;
-    }
-  }
-  return grid.length?rectangular(grid):null;
+  return htmlTableRows(t);
 }
 function clipboardTable(dt){
   const text=dt?.getData("text/plain")||"",html=dt?.getData("text/html")||"";
@@ -378,6 +371,114 @@ function clipboardTable(dt){
   try{const rows=parseDelimited(text,"\t");if(rows.length&&rows.some(r=>r.length>1))return rectangular(rows)}catch(e){}
   return null;
 }
+// Convert each Markdown table separately, without discarding surrounding prose.
+function pastedTableLine(line){
+  let s=line.trim();
+  // ChatGPT/macOS rich text copies can add escaped outer pipes and hard-break backslashes.
+  if(s.endsWith("\\"))s=s.slice(0,-1).trimEnd();
+  s=s.replace(/^\\\|/,"|").replace(/\\\|$/,"|");
+  return s;
+}
+function splitMarkdownTables(value){
+  const lines=String(value).replace(/\r\n?/g,"\n").split("\n"),out=[];let plain=[];
+  const flush=()=>{if(plain.length){out.push(textPart(plain.join("\n")));plain=[]}};
+  for(let i=0;i<lines.length;){
+    const head=pastedTableLine(lines[i]),sep=i+1<lines.length?pastedTableLine(lines[i+1]):"";
+    const isPipe=s=>s.startsWith("|")&&s.endsWith("|");
+    const header=isPipe(head)&&isPipe(sep)?parseMdTable(head+"\n"+sep):null;
+    if(!header){plain.push(lines[i++]);continue}
+    let end=i+2,tableLines=[head,sep];
+    while(end<lines.length){
+      const row=pastedTableLine(lines[end]);
+      if(!isPipe(row)||mdCells(row).length!==header[0].length)break;
+      // A new header plus separator belongs to a separate table.
+      const next=end+1<lines.length?pastedTableLine(lines[end+1]):"";
+      if(isPipe(next)&&parseMdTable(row+"\n"+next))break;
+      tableLines.push(row);end++;
+    }
+    const rows=parseMdTable(tableLines.join("\n"));
+    if(!rows){plain.push(lines[i++]);continue}
+    flush();out.push(makeTablePart(rows));i=end;
+  }
+  flush();return out;
+}
+function copyTransport(text){return /(?:^|\n)\\\|[^\n]*\|\\?(?:\n|$)/.test(text)&&/\\(?:\n|$)/.test(text)}
+function decodeTransportText(text){
+  return text.replace(/\\(?=\n|$)/g,"").replace(/\\([:()[\]`])/g,"$1");
+}
+function pasteTextParts(text){
+  const transport=copyTransport(text);
+  // Recognize fenced blocks before tables so pipes inside code are not touched.
+  return parseFencedBlocks(text).flatMap(p=>p.kind==="text"?splitMarkdownTables(p.text).map(x=>x.kind==="text"&&transport?textPart(decodeTransportText(x.text)):x):[p]);
+}
+function htmlTableRows(t){
+  const grid=[];for(const [ri,row] of Array.from(t.rows).entries()){
+    grid[ri]||=[];let ci=0;
+    for(const cell of row.cells){
+      while(grid[ri][ci]!==undefined)ci++;
+      const cs=Math.min(100,Math.max(1,cell.colSpan||1)),rs=Math.min(100,Math.max(1,cell.rowSpan||1));grid[ri][ci]=cellText(cell);
+      for(let y=0;y<rs;y++){grid[ri+y]||=[];for(let x=0;x<cs;x++)if(x||y)grid[ri+y][ci+x]=""}ci+=cs;
+    }
+  }return grid.length?rectangular(grid):null;
+}
+function clipboardHtmlParts(html){
+  if(!html||!/<table\b/i.test(html))return null;
+  // Template content is inert. Only text and structured cells are read out.
+  const template=document.createElement("template");template.innerHTML=html;
+  const parts=[];let pending="";
+  const add=s=>{pending+=s};
+  const newline=()=>{if(pending&&!pending.endsWith("\n"))pending+="\n"};
+  const flush=()=>{if(pending.trim()){parts.push(textPart(pending.trim()))}pending=""};
+  function visit(node){
+    if(node.nodeType===3){add(node.nodeValue);return}
+    if(node.nodeType!==1){for(const child of node.childNodes||[])visit(child);return}
+    const tag=node.tagName.toUpperCase();
+    if(["SCRIPT","STYLE","HEAD","META","LINK","SVG","NOSCRIPT","IFRAME","OBJECT","TEMPLATE"].includes(tag))return;
+    if(tag==="TABLE"){const rows=htmlTableRows(node);if(rows){flush();parts.push(makeTablePart(rows));return}}
+    if(tag==="PRE"){
+      const code=node.querySelector("code")||node,lang=(code.className?.match?.(/(?:^|\s)language-([\w+.#-]+)/)||[])[1]||"";
+      flush();parts.push(newBlock(classifyFence(lang,code.textContent),code.textContent.replace(/\n$/,""),lang));return;
+    }
+    if(tag==="BR"){add("\n");return}
+    if(tag==="IMG"){if(node.getAttribute("alt"))add(node.getAttribute("alt"));return}
+    if(tag==="A"){
+      const label=node.textContent,href=normalizeLink(node.getAttribute("href")||"");
+      add(href&&label&&label!==href?"["+label+"]("+href+")":href||label);return;
+    }
+    const block=/^(P|DIV|SECTION|ARTICLE|H[1-6]|LI|UL|OL|BLOCKQUOTE|HR|HEADER|FOOTER)$/.test(tag);
+    if(block)newline();for(const child of node.childNodes)visit(child);if(block)newline();
+  }
+  visit(template.content);flush();return parts.some(p=>p.kind==="table")?parts:null;
+}
+function clipboardParts(dt){
+  const text=dt?.getData("text/plain")||"",html=dt?.getData("text/html")||"";
+  const plain=pasteTextParts(text);
+  if(plain.some(p=>p.kind==="table"))return plain;
+  if(html&&/<table\b/i.test(html)){
+    try{
+      const rich=clipboardHtmlParts(html);
+      if(rich){
+        if(rich.some(p=>p.kind!=="table")||!text.trim())return rich;
+        // Some clipboard producers supply only the table in HTML, but more
+        // content in plain text. Never discard that additional content.
+        const normalized=x=>x.replace(/\s+/g,"");
+        const cells=rich.flatMap(p=>p.rows.flat()).join("");
+        if(normalized(text)===normalized(cells))return rich;
+        if(text.includes("\t")){
+          const rows=parseDelimited(text,"\t");
+          if(rows.length&&rows[0].length>1&&rows.every(r=>r.length===rows[0].length))return rich;
+        }
+        return plain;
+      }
+    }catch(e){}
+  }
+  if(plain.some(p=>p.kind==="terminal"))return plain;
+  if(text.includes("\t")){
+    try{const rows=parseDelimited(text,"\t");if(rows.length&&rows[0].length>1&&rows.every(r=>r.length===rows[0].length))return [makeTablePart(rows)]}catch(e){}
+  }
+  return plain;
+}
+
 function tableInput(text,format){
   const md=parseMdTable(text);if(md)return md;
   const delimiter=format==="tsv"?"\t":text.includes("\t")?"\t":text.includes(",")?",":"\t";
@@ -573,7 +674,7 @@ function acceptsDrop(e){return ["LOG","CMD","SRC","MD","table","file"].includes(
 function dropAt(e,at){const kind=dragKind(e);if(["LOG","CMD","SRC","MD"].includes(kind))addTerminal(at,kind);else if(kind==="table")openTable(null,true,at);else if(kind==="file")openAttachment(at);else if(e.dataTransfer.files.length)addFiles(Array.from(e.dataTransfer.files),at);else if(kind!=="topic"){const text=e.dataTransfer.getData("text/plain");if(text)insertText(text,at)}}
 editor.addEventListener("beforeinput",e=>{if(e.inputType==="insertParagraph"||e.inputType==="insertLineBreak"){e.preventDefault();rememberSelection();insertNodes([document.createTextNode("\n")]);}});
 editor.addEventListener("input",changed);
-editor.addEventListener("paste",e=>{e.preventDefault();rememberSelection();const pasted=e.clipboardData.getData("text/plain");if(parseFencedBlocks(pasted).some(p=>p.kind==="terminal")){insertText(pasted);return}const rows=clipboardTable(e.clipboardData);if(rows){insertTable(rows,savedRange);return}const files=pasteFiles(e.clipboardData);if(files.length)addFiles(files,savedRange);else insertText(e.clipboardData.getData("text/plain"))});
+editor.addEventListener("paste",e=>{e.preventDefault();rememberSelection();const parts=clipboardParts(e.clipboardData);if(parts.some(p=>p.kind==="table"||p.kind==="terminal")){insertParts(parts,savedRange);return}const files=pasteFiles(e.clipboardData);if(files.length)addFiles(files,savedRange);else insertParts(parts,savedRange)});
 editor.addEventListener("dragover",e=>{if(paletteDrag==="topic")return;e.preventDefault();editor.classList.add("dragover");e.dataTransfer.dropEffect="copy"});editor.addEventListener("dragleave",()=>editor.classList.remove("dragover"));
 editor.addEventListener("drop",e=>{e.preventDefault();editor.classList.remove("dragover");dropAt(e,pointRange(e.clientX,e.clientY))});
 function openAttachment(at){attachRange=rangeInEditor(at)?at.cloneRange():endRange();$("attachmentDialog").showModal();$("clipboardZone").focus()}
